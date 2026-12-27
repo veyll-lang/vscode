@@ -338,6 +338,31 @@
         "icon": "$(new-folder)"
       },
       {
+        "command": "veyll.loom.add",
+        "title": "Loom: Add Dependency...",
+        "icon": "$(add)"
+      },
+      {
+        "command": "veyll.loom.remove",
+        "title": "Loom: Remove Dependency...",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "veyll.loom.update",
+        "title": "Loom: Update Dependencies",
+        "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "veyll.loom.why",
+        "title": "Loom: Why Package or Constraint...",
+        "icon": "$(question)"
+      },
+      {
+        "command": "veyll.loom.search",
+        "title": "Loom: Search Registry...",
+        "icon": "$(search)"
+      },
+      {
         "command": "veyll.loom.lock",
         "title": "Loom: Lock Dependencies",
         "icon": "$(lock)"
@@ -452,6 +477,23 @@
           "command": "veyll.loom.doctor",
           "when": "view == 'veyll.toolchainStatus'",
           "group": "navigation@2"
+        },
+        {
+          "command": "veyll.loom.add",
+          "when": "view == 'veyll.workspacePackages'",
+          "group": "navigation@4"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "veyll.loom.why",
+          "when": "view == 'veyll.workspacePackages' && viewItem == 'loomDependency'",
+          "group": "inline@1"
+        },
+        {
+          "command": "veyll.loom.remove",
+          "when": "view == 'veyll.workspacePackages' && viewItem == 'loomDependency'",
+          "group": "inline@2"
         }
       ]
     },

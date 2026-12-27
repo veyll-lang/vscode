@@ -1,7 +1,9 @@
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { runCli, runLoomDoctor, type ToolchainDiscoveryResult } from '../toolchain.js';
 import type { ProofInspectorPanel } from '../views/proofInspector.js';
+import { parseVeylTomlMetadata } from './parser.js';
 
 export function getWorkspaceManifestDir(): string | undefined {
   const active = vscode.window.activeTextEditor?.document.uri;
@@ -13,6 +15,11 @@ export function getWorkspaceManifestDir(): string | undefined {
     return path.dirname(active.fsPath);
   }
   return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+}
+
+interface TreeItemTarget {
+  pkgBaseName?: string;
+  constraintName?: string;
 }
 
 export function registerLoomCommands(
@@ -27,14 +34,16 @@ export function registerLoomCommands(
   const requireLoom = (): string | undefined => {
     const tc = getToolchain();
     if (!tc.loom.path) {
-      void vscode.window.showWarningMessage(
-        '▲ `loom` was not found on PATH or in ~/.veyll/bin.',
-        'Configure Path'
-      ).then((choice) => {
-        if (choice === 'Configure Path') {
-          void vscode.commands.executeCommand('workbench.action.openSettings', 'veyll.toolchain.loomPath');
-        }
-      });
+      void vscode.window
+        .showWarningMessage('▲ `loom` was not found on PATH or in ~/.veyll/bin.', 'Configure Path')
+        .then((choice) => {
+          if (choice === 'Configure Path') {
+            void vscode.commands.executeCommand(
+              'workbench.action.openSettings',
+              'veyll.toolchain.loomPath'
+            );
+          }
+        });
       return undefined;
     }
     return tc.loom.path;
@@ -50,7 +59,16 @@ export function registerLoomCommands(
       return undefined;
     }
     output.appendLine(`> loom --manifest-dir "${manifestDir}" ${args.join(' ')}`);
-    const res = await runCli(loom, ['--manifest-dir', manifestDir, ...args], manifestDir, 60_000);
+
+    const res = await vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: `${title}…`,
+        cancellable: false,
+      },
+      () => runCli(loom, ['--manifest-dir', manifestDir, ...args], manifestDir, 60_000)
+    );
+
     if (res.stdout) {
       output.appendLine(res.stdout.trimEnd());
     }
@@ -99,7 +117,131 @@ export function registerLoomCommands(
         return;
       }
 
-      await runLoomAndReport(`Loom init (${pkgClass.label})`, ['init', '--name', name, '--class', pkgClass.label], dir);
+      await runLoomAndReport(
+        `Loom init (${pkgClass.label})`,
+        ['init', '--name', name, '--class', pkgClass.label],
+        dir
+      );
+    }),
+
+    vscode.commands.registerCommand('veyll.loom.add', async () => {
+      const loom = requireLoom();
+      const dir = getWorkspaceManifestDir();
+      if (!loom || !dir) {
+        return;
+      }
+
+      const spec = await vscode.window.showInputBox({
+        prompt: 'Package spec to add (<name> or <name>@<version-req>)',
+        placeHolder: 'core_math@^1.0.0',
+      });
+      if (!spec?.trim()) {
+        return;
+      }
+
+      const reqConstraint = await vscode.window.showInputBox({
+        prompt: 'Optional required temporal constraint (leave empty to skip)',
+        placeHolder: 'NonNeg',
+      });
+
+      const args = ['add', spec.trim()];
+      if (reqConstraint?.trim()) {
+        args.push('--require-constraint', reqConstraint.trim());
+      }
+      await runLoomAndReport(`Loom add (${spec.trim()})`, args, dir);
+    }),
+
+    vscode.commands.registerCommand('veyll.loom.remove', async (target?: TreeItemTarget) => {
+      const loom = requireLoom();
+      const dir = getWorkspaceManifestDir();
+      if (!loom || !dir) {
+        return;
+      }
+
+      let depName = target?.pkgBaseName;
+      if (!depName) {
+        const tomlPath = path.join(dir, 'veyl.toml');
+        let depNames: string[] = [];
+        if (fs.existsSync(tomlPath)) {
+          const meta = parseVeylTomlMetadata(fs.readFileSync(tomlPath, 'utf8'));
+          depNames = meta.dependencies.map((d) => d.name);
+        }
+
+        if (depNames.length > 0) {
+          depName = await vscode.window.showQuickPick(depNames, {
+            placeHolder: 'Select dependency to remove from veyl.toml',
+          });
+        } else {
+          depName = await vscode.window.showInputBox({
+            prompt: 'Dependency name to remove',
+            placeHolder: 'core_math',
+          });
+        }
+      }
+
+      if (!depName?.trim()) {
+        return;
+      }
+      await runLoomAndReport(`Loom remove (${depName.trim()})`, ['remove', depName.trim()], dir);
+    }),
+
+    vscode.commands.registerCommand('veyll.loom.update', async () => {
+      const dir = getWorkspaceManifestDir();
+      if (dir) {
+        await runLoomAndReport('Loom update', ['update'], dir);
+      }
+    }),
+
+    vscode.commands.registerCommand(
+      'veyll.loom.why',
+      async (target?: TreeItemTarget | string) => {
+        const loom = requireLoom();
+        const dir = getWorkspaceManifestDir();
+        if (!loom || !dir) {
+          return;
+        }
+
+        let args: string[] = [];
+        if (typeof target === 'string' && target.trim()) {
+          args = ['why', '--constraint', target.trim()];
+        } else if (target && typeof target === 'object' && target.constraintName) {
+          args = ['why', '--constraint', target.constraintName];
+        } else if (target && typeof target === 'object' && target.pkgBaseName) {
+          args = ['why', target.pkgBaseName];
+        } else {
+          const query = await vscode.window.showInputBox({
+            prompt: 'Enter package name or `constraint:<name>` to trace in veyl.lock',
+            placeHolder: 'core_math or constraint:NonNeg',
+          });
+          if (!query?.trim()) {
+            return;
+          }
+          const trimmed = query.trim();
+          args = trimmed.startsWith('constraint:')
+            ? ['why', '--constraint', trimmed.slice('constraint:'.length)]
+            : ['why', trimmed];
+        }
+
+        output.show(true);
+        await runLoomAndReport('Loom why', args, dir);
+      }
+    ),
+
+    vscode.commands.registerCommand('veyll.loom.search', async () => {
+      const loom = requireLoom();
+      const dir = getWorkspaceManifestDir();
+      if (!loom || !dir) {
+        return;
+      }
+      const query = await vscode.window.showInputBox({
+        prompt: 'Search Loom registry by package name or constraint',
+        placeHolder: 'ledger',
+      });
+      if (!query?.trim()) {
+        return;
+      }
+      output.show(true);
+      await runLoomAndReport(`Loom search (${query.trim()})`, ['search', query.trim()], dir);
     }),
 
     vscode.commands.registerCommand('veyll.loom.lock', async () => {
@@ -186,9 +328,13 @@ export function registerLoomCommands(
         }
         output.show(true);
         if (report.healthy) {
-          void vscode.window.showInformationMessage(`● Loom ${report.loom_version ?? ''} toolchain healthy.`);
+          void vscode.window.showInformationMessage(
+            `● Loom ${report.loom_version ?? ''} toolchain healthy.`
+          );
         } else {
-          void vscode.window.showWarningMessage('▲ Loom doctor reported issues. See Veyll Loom output.');
+          void vscode.window.showWarningMessage(
+            '▲ Loom doctor reported issues. See Veyll Loom output.'
+          );
         }
       } else {
         output.show(true);
