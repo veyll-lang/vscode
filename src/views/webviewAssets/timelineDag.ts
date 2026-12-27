@@ -117,22 +117,60 @@ function render(data: TracePayload): void {
     }
   }
 
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svgChildren: SVGElement[] = [];
+
   for (const node of layout.nodes) {
     const isActive = node.timelineId === data.activeTimeline && node.tick === data.activeTick;
     const { symbol, color } = statusMarker(node.status);
     const r = isActive ? 11 : 8;
     const stroke = isActive ? '#2CC7D0' : color;
 
-    parts.push(
-      `<g class="dag-node" tabindex="0" role="button" aria-label="Timeline ${node.timelineId} tick ${node.tick} ${node.status}" data-tl="${node.timelineId}" data-tick="${node.tick}">` +
-        `<circle cx="${node.cx}" cy="${node.cy}" r="${r}" fill="var(--vscode-editor-background)" stroke="${stroke}" stroke-width="${isActive ? 3 : 2}"/>` +
-        `<text x="${node.cx}" y="${node.cy + 4}" text-anchor="middle" fill="${color}" font-size="11" font-weight="700">${symbol}</text>` +
-        `<text x="${node.cx + 15}" y="${node.cy + 4}" fill="var(--vscode-foreground)" font-size="11" font-family="var(--vscode-editor-font-family)">#${node.timelineId}@${node.tick}</text>` +
-        `</g>`
-    );
+    const g = document.createElementNS(svgNS, 'g');
+    g.setAttribute('class', 'dag-node');
+    g.setAttribute('tabindex', '0');
+    g.setAttribute('role', 'button');
+    g.setAttribute('aria-label', `Timeline ${node.timelineId} tick ${node.tick} ${node.status}`);
+    g.setAttribute('data-tl', String(node.timelineId));
+    g.setAttribute('data-tick', String(node.tick));
+
+    const circle = document.createElementNS(svgNS, 'circle');
+    circle.setAttribute('cx', String(node.cx));
+    circle.setAttribute('cy', String(node.cy));
+    circle.setAttribute('r', String(r));
+    circle.setAttribute('fill', 'var(--vscode-editor-background)');
+    circle.setAttribute('stroke', stroke);
+    circle.setAttribute('stroke-width', isActive ? '3' : '2');
+
+    const symText = document.createElementNS(svgNS, 'text');
+    symText.setAttribute('x', String(node.cx));
+    symText.setAttribute('y', String(node.cy + 4));
+    symText.setAttribute('text-anchor', 'middle');
+    symText.setAttribute('fill', color);
+    symText.setAttribute('font-size', '11');
+    symText.setAttribute('font-weight', '700');
+    symText.textContent = symbol;
+
+    const labelText = document.createElementNS(svgNS, 'text');
+    labelText.setAttribute('x', String(node.cx + 15));
+    labelText.setAttribute('y', String(node.cy + 4));
+    labelText.setAttribute('fill', 'var(--vscode-foreground)');
+    labelText.setAttribute('font-size', '11');
+    labelText.setAttribute('font-family', 'var(--vscode-editor-font-family)');
+    labelText.textContent = `#${node.timelineId}@${node.tick}`;
+
+    g.append(circle, symText, labelText);
+    svgChildren.push(g);
   }
 
-  svg.innerHTML = parts.join('');
+  const parsedSvg = new DOMParser().parseFromString(
+    `<svg xmlns="${svgNS}">${parts.join('')}</svg>`,
+    'image/svg+xml'
+  );
+  const nonNodeEls = Array.from(parsedSvg.documentElement.childNodes).map((n) =>
+    document.importNode(n, true)
+  );
+  svg.replaceChildren(...nonNodeEls, ...svgChildren);
 
   svg.querySelectorAll('.dag-node').forEach((el) => {
     const activate = () => {
@@ -161,47 +199,146 @@ function render(data: TracePayload): void {
     layout.nodes[0];
 
   if (!selected) {
-    inspector.innerHTML = '<div class="empty-state">Select a node or load a .vyltrace bundle.</div>';
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = 'Select a node or load a .vyltrace bundle.';
+    inspector.replaceChildren(empty);
     return;
   }
 
   const marker = statusMarker(selected.status);
-  const rows = Object.entries(selected.values)
-    .map(
-      ([k, v]) =>
-        `<tr><td class="mono">${escapeHtml(k)}</td><td class="mono">${escapeHtml(JSON.stringify(v))}</td></tr>`
-    )
-    .join('');
+  const frag = document.createDocumentFragment();
 
-  const deltaRows = (data.deltas ?? [])
-    .map(
-      (d) =>
-        `<tr><td class="mono">${escapeHtml(d.state)}</td><td class="mono">${escapeHtml(JSON.stringify(d.before))} → ${escapeHtml(JSON.stringify(d.after))}</td></tr>`
-    )
-    .join('');
+  if (data.causalityVariable) {
+    const banner = document.createElement('div');
+    banner.className = 'causality-banner';
+    banner.append('◈ Causality Slice: ');
+    const strong = document.createElement('strong');
+    strong.className = 'mono';
+    strong.textContent = data.causalityVariable;
+    const clearBtn = document.createElement('button');
+    clearBtn.id = 'btn-clear-causality';
+    clearBtn.className = 'secondary btn-inline';
+    clearBtn.textContent = 'Clear';
+    banner.append(strong, ' ', clearBtn);
+    frag.append(banner);
+  }
 
-  const causalityBanner = data.causalityVariable
-    ? `<div class="causality-banner">◈ Causality Slice: <strong class="mono">${escapeHtml(data.causalityVariable)}</strong> <button id="btn-clear-causality" class="secondary btn-inline">Clear</button></div>`
-    : '';
+  const makeKvRow = (label: string, valueNode: Node | string, valueClass?: string): HTMLTableRowElement => {
+    const tr = document.createElement('tr');
+    const th = document.createElement('th');
+    th.textContent = label;
+    const td = document.createElement('td');
+    if (valueClass) {
+      td.className = valueClass;
+    }
+    if (typeof valueNode === 'string') {
+      td.textContent = valueNode;
+    } else {
+      td.append(valueNode);
+    }
+    tr.append(th, td);
+    return tr;
+  };
 
-  inspector.innerHTML = `
-    ${causalityBanner}
-    <table class="kv-table">
-      <tr><th>Timeline / Tick</th><td class="mono">#${selected.timelineId} @ t=${selected.tick}</td></tr>
-      <tr><th>Status</th><td><span class="${marker.cls}">${marker.symbol} ${escapeHtml(selected.status)}</span></td></tr>
-      <tr><th>BLAKE3 Root</th><td class="mono">${escapeHtml(selected.hash)} <button id="btn-copy-hash" class="secondary btn-inline">Copy</button></td></tr>
-    </table>
-    <h2 class="section-heading">State Snapshot</h2>
-    <table class="kv-table">
-      <tr><th>State</th><th>Value</th></tr>
-      ${rows || '<tr><td colspan="2">No state values</td></tr>'}
-    </table>
-    <h2 class="section-heading">State Deltas (t-1 → t)</h2>
-    <table class="kv-table">
-      <tr><th>State</th><th>Transition</th></tr>
-      ${deltaRows || '<tr><td colspan="2">No state transitions</td></tr>'}
-    </table>
-  `;
+  const metaTable = document.createElement('table');
+  metaTable.className = 'kv-table';
+
+  const statusSpan = document.createElement('span');
+  statusSpan.className = marker.cls;
+  statusSpan.textContent = `${marker.symbol} ${selected.status}`;
+
+  const hashFrag = document.createDocumentFragment();
+  const copyBtn = document.createElement('button');
+  copyBtn.id = 'btn-copy-hash';
+  copyBtn.className = 'secondary btn-inline';
+  copyBtn.textContent = 'Copy';
+  hashFrag.append(selected.hash, ' ', copyBtn);
+
+  metaTable.append(
+    makeKvRow('Timeline / Tick', `#${selected.timelineId} @ t=${selected.tick}`, 'mono'),
+    makeKvRow('Status', statusSpan),
+    makeKvRow('BLAKE3 Root', hashFrag, 'mono')
+  );
+  frag.append(metaTable);
+
+  const snapHeading = document.createElement('h2');
+  snapHeading.className = 'section-heading';
+  snapHeading.textContent = 'State Snapshot';
+  frag.append(snapHeading);
+
+  const snapTable = document.createElement('table');
+  snapTable.className = 'kv-table';
+  const snapHeader = document.createElement('tr');
+  const sh1 = document.createElement('th');
+  sh1.textContent = 'State';
+  const sh2 = document.createElement('th');
+  sh2.textContent = 'Value';
+  snapHeader.append(sh1, sh2);
+  snapTable.append(snapHeader);
+
+  const entries = Object.entries(selected.values);
+  if (entries.length === 0) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 2;
+    td.textContent = 'No state values';
+    tr.append(td);
+    snapTable.append(tr);
+  } else {
+    for (const [k, v] of entries) {
+      const tr = document.createElement('tr');
+      const td1 = document.createElement('td');
+      td1.className = 'mono';
+      td1.textContent = k;
+      const td2 = document.createElement('td');
+      td2.className = 'mono';
+      td2.textContent = JSON.stringify(v);
+      tr.append(td1, td2);
+      snapTable.append(tr);
+    }
+  }
+  frag.append(snapTable);
+
+  const deltaHeading = document.createElement('h2');
+  deltaHeading.className = 'section-heading';
+  deltaHeading.textContent = 'State Deltas (t-1 → t)';
+  frag.append(deltaHeading);
+
+  const deltaTable = document.createElement('table');
+  deltaTable.className = 'kv-table';
+  const deltaHeader = document.createElement('tr');
+  const dh1 = document.createElement('th');
+  dh1.textContent = 'State';
+  const dh2 = document.createElement('th');
+  dh2.textContent = 'Transition';
+  deltaHeader.append(dh1, dh2);
+  deltaTable.append(deltaHeader);
+
+  const deltas = data.deltas ?? [];
+  if (deltas.length === 0) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 2;
+    td.textContent = 'No state transitions';
+    tr.append(td);
+    deltaTable.append(tr);
+  } else {
+    for (const d of deltas) {
+      const tr = document.createElement('tr');
+      const td1 = document.createElement('td');
+      td1.className = 'mono';
+      td1.textContent = d.state;
+      const td2 = document.createElement('td');
+      td2.className = 'mono';
+      td2.textContent = `${JSON.stringify(d.before)} → ${JSON.stringify(d.after)}`;
+      tr.append(td1, td2);
+      deltaTable.append(tr);
+    }
+  }
+  frag.append(deltaTable);
+
+  inspector.replaceChildren(frag);
 
   document.getElementById('btn-copy-hash')?.addEventListener('click', () => {
     vscode.postMessage({ type: 'copyHash', hash: selected.hash });
