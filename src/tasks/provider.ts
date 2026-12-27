@@ -156,8 +156,14 @@ export class VeyllDocumentFormattingProvider implements vscode.DocumentFormattin
         document.positionAt(document.getText().length)
       );
       return [vscode.TextEdit.replace(fullRange, formatted)];
+    } catch {
+      return [];
     } finally {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
+      try {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      } catch {
+        // Ignore temp cleanup failure
+      }
     }
   }
 }

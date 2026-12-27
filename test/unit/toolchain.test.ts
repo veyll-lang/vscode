@@ -163,4 +163,21 @@ describe('Toolchain & Diagnostics Helpers', () => {
     const lockIssues = validateVeylLockText(badLock);
     assert.equal(lockIssues.length, 3);
   });
+
+  it('sanitizes ANSI output in version and doctor text fallback parsers', () => {
+    assert.equal(parseVersionString('\x1B[36mveyl 1.0.1\x1B[0m'), '1.0.1');
+
+    const textDoctor = [
+      '  VEYLL 1.0.1 · toolchain installation check',
+      '  ├─ \x1B[32m●\x1B[0m veyl        1.0.1',
+      '  └─ \x1B[31m✕\x1B[0m veyl-trace  missing',
+    ].join('\n');
+    const parsed = parseVeylDoctorReport(textDoctor);
+    assert.ok(parsed);
+    assert.equal(parsed.healthy, false);
+    assert.equal(parsed.veyl_version, '1.0.1');
+    assert.equal(parsed.checks.length, 2);
+    assert.equal(parsed.checks[0].status, 'ok');
+    assert.equal(parsed.checks[1].status, 'error');
+  });
 });

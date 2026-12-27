@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
+import { stripAnsi } from './tasks/diagnostics.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -148,7 +149,7 @@ export function findExecutable(
 }
 
 export function parseVersionString(raw: string): string | undefined {
-  const match = raw.match(/\b(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\b/);
+  const match = stripAnsi(raw).match(/\b(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\b/);
   return match ? match[1] : undefined;
 }
 
@@ -174,8 +175,9 @@ export function parseDoctorReport(rawJson: string): DoctorReport | undefined {
 }
 
 export function parseVeylDoctorReport(raw: string): VeylDoctorReport | undefined {
+  const clean = stripAnsi(raw);
   try {
-    const parsed = JSON.parse(raw) as Partial<VeylDoctorReport>;
+    const parsed = JSON.parse(clean) as Partial<VeylDoctorReport>;
     if (typeof parsed.healthy === 'boolean' && Array.isArray(parsed.checks)) {
       return {
         healthy: parsed.healthy,
@@ -192,7 +194,7 @@ export function parseVeylDoctorReport(raw: string): VeylDoctorReport | undefined
     // Fallback to text parsing if older veyl binary does not emit JSON
   }
 
-  const lines = raw.split(/\r?\n/);
+  const lines = clean.split(/\r?\n/);
   const checks: DoctorCheckItem[] = [];
   for (const line of lines) {
     const m = line.match(/[├└]─\s*([●▲✕])\s+([^\s]+)\s*(.*)$/);
