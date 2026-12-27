@@ -47,6 +47,28 @@ export interface ExplainOptions {
   constraint?: string;
 }
 
+export interface InspectOptions {
+  timeline?: number;
+  tick?: number;
+  indexed?: boolean;
+  verifyHash?: boolean;
+}
+
+export interface DiffOptions {
+  rightFile?: string;
+  timelines?: [number, number];
+  structural?: boolean;
+  allTicks?: boolean;
+  unified?: boolean;
+  json?: boolean;
+}
+
+export interface ParsedTraceDiff {
+  identical: boolean;
+  divergenceCount: number;
+  raw: Record<string, unknown>;
+}
+
 export function isTraceFile(filePath: string): boolean {
   const lower = filePath.toLowerCase();
   return lower.endsWith('.vyltrace') || lower.endsWith('.vyltrace.zst');
@@ -179,4 +201,78 @@ export function buildExportArgs(
   }
   args.push(traceFile);
   return args;
+}
+
+export function buildInspectArgs(traceFile: string, options: InspectOptions = {}): string[] {
+  const args = ['inspect', '--json'];
+  if (typeof options.timeline === 'number') {
+    args.push('--timeline', String(options.timeline));
+  }
+  if (typeof options.tick === 'number') {
+    args.push('--tick', String(options.tick));
+  }
+  if (options.indexed) {
+    args.push('--indexed');
+  }
+  if (options.verifyHash) {
+    args.push('--verify-hash');
+  }
+  args.push(traceFile);
+  return args;
+}
+
+export function buildIndexArgs(traceFile: string, outFile?: string): string[] {
+  const args = ['index', '--json'];
+  if (outFile) {
+    args.push('--out', outFile);
+  }
+  args.push(traceFile);
+  return args;
+}
+
+export function buildDiffArgs(leftFile: string, options: DiffOptions = {}): string[] {
+  const args = ['diff'];
+  if (options.json) {
+    args.push('--json');
+  }
+  if (options.timelines) {
+    args.push('--timelines', `${options.timelines[0]},${options.timelines[1]}`);
+  }
+  if (options.structural) {
+    args.push('--structural');
+  }
+  if (options.allTicks) {
+    args.push('--all-ticks');
+  }
+  if (options.unified) {
+    args.push('--unified');
+  }
+  args.push(leftFile);
+  if (options.rightFile) {
+    args.push(options.rightFile);
+  }
+  return args;
+}
+
+export function parseTraceDiffJson(raw: string): ParsedTraceDiff | undefined {
+  try {
+    const parsed = JSON.parse(stripAnsi(raw)) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') {
+      return undefined;
+    }
+    const divergences = Array.isArray(parsed.divergences)
+      ? parsed.divergences.length
+      : Array.isArray(parsed.diffs)
+        ? parsed.diffs.length
+        : 0;
+    const identical =
+      typeof parsed.identical === 'boolean' ? parsed.identical : divergences === 0;
+    return {
+      identical,
+      divergenceCount: divergences,
+      raw: parsed,
+    };
+  } catch {
+    return undefined;
+  }
 }
