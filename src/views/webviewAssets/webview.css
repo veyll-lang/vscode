@@ -185,3 +185,47 @@ svg.dag {
   text-align: center;
   color: var(--vscode-descriptionForeground);
 }
+
+.section-heading {
+  margin-top: 12px;
+}
+
+.status-valid {
+  color: var(--veyll-mint-active);
+}
+
+.status-warn {
+  color: var(--veyll-constraint-amber);
+}
+
+.status-err {
+  color: var(--veyll-error-active);
+}
+
+.causality-banner {
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--veyll-cyan);
+  color: var(--veyll-cyan);
+  font-size: 12px;
+}
+
+.filter-input {
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+select.filter-input {
+  cursor: pointer;
+}
+
+.btn-inline {
+  margin-left: 6px;
+  padding: 2px 6px;
+  font-size: 11px;
+}
