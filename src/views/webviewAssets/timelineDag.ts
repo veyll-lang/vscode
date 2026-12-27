@@ -181,7 +181,7 @@ function render(data: TracePayload): void {
     .join('');
 
   const causalityBanner = data.causalityVariable
-    ? `<div class="causality-banner">◈ Causality Slice: <strong class="mono">${escapeHtml(data.causalityVariable)}</strong></div>`
+    ? `<div class="causality-banner">◈ Causality Slice: <strong class="mono">${escapeHtml(data.causalityVariable)}</strong> <button id="btn-clear-causality" class="secondary btn-inline">Clear</button></div>`
     : '';
 
   inspector.innerHTML = `
@@ -205,6 +205,10 @@ function render(data: TracePayload): void {
 
   document.getElementById('btn-copy-hash')?.addEventListener('click', () => {
     vscode.postMessage({ type: 'copyHash', hash: selected.hash });
+  });
+  document.getElementById('btn-clear-causality')?.addEventListener('click', () => {
+    currentData.causalityVariable = undefined;
+    render(currentData);
   });
 }
 
