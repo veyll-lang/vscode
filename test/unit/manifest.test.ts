@@ -71,6 +71,15 @@ describe('Extension Manifest (package.json)', () => {
       'veyll.loom.lock',
       'veyll.loom.install',
       'veyll.loom.verify',
+      'veyll.trace.stepBackward',
+      'veyll.trace.jumpToTick',
+      'veyll.trace.switchBranch',
+      'veyll.trace.sliceCausality',
+      'veyll.trace.openTimelineDag',
+      'veyll.trace.recordAndOpen',
+      'veyll.trace.verifyBundle',
+      'veyll.trace.query',
+      'veyll.trace.export',
     ]) {
       assert.ok(commandIds.includes(cmd), `Missing command ${cmd}`);
     }
