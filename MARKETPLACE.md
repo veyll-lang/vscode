@@ -9,7 +9,6 @@
 <br><br>
 
 [![CI](https://github.com/veyll-lang/vscode/actions/workflows/ci.yml/badge.svg)](https://github.com/veyll-lang/vscode/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/veyll-lang/vscode/actions/workflows/codeql.yml/badge.svg)](https://github.com/veyll-lang/vscode/actions/workflows/codeql.yml)
 
 <br>
 

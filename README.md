@@ -9,7 +9,6 @@
 <br><br>
 
 [![CI](https://github.com/veyll-lang/vscode/actions/workflows/ci.yml/badge.svg)](https://github.com/veyll-lang/vscode/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/veyll-lang/vscode/actions/workflows/codeql.yml/badge.svg)](https://github.com/veyll-lang/vscode/actions/workflows/codeql.yml)
 <img alt="VS Code >= 1.91.0" src="assets/readme/badges/badge-vscode.svg" height="20">
 <img alt="WCAG 2.1 AA" src="assets/readme/badges/badge-wcag.svg" height="20">
 <img alt="MIT / Apache-2.0" src="assets/readme/badges/badge-license.svg" height="20">
