@@ -33,7 +33,28 @@ export interface ParsedVeylToml {
   dependencies: Array<{ name: string; spec: string; line: number }>;
   constraints: ParsedTomlConstraint[];
   requiredConstraints: ParsedTomlConstraint[];
+  workspaceMembers: string[];
 }
+
+export interface LoomAuditFinding {
+  packageName: string;
+  severity: string;
+  title: string;
+  advisoryId?: string;
+}
+
+export interface ParsedLoomAudit {
+  clean: boolean;
+  findings: LoomAuditFinding[];
+}
+
+export interface ParsedLoomCompat {
+  verdict: 'preserving' | 'strengthening' | 'breaking' | 'unknown';
+  marker: '●' | '▲' | '✕';
+  summary: string;
+}
+
+export type LoomSbomFormat = 'cyclonedx' | 'spdx';
 
 export interface ExtractedSourceConstraint {
   name: string;
@@ -147,6 +168,7 @@ export function parseVeylTomlMetadata(raw: string): ParsedVeylToml {
   const dependencies: Array<{ name: string; spec: string; line: number }> = [];
   const constraints: ParsedTomlConstraint[] = [];
   const requiredConstraints: ParsedTomlConstraint[] = [];
+  const workspaceMembers: string[] = [];
 
   for (let i = 0; i < lines.length; i++) {
     const line = stripInlineTomlComment(lines[i]);
@@ -182,6 +204,12 @@ export function parseVeylTomlMetadata(raw: string): ParsedVeylToml {
       constraints.push({ name: key, expr: val, line: i });
     } else if (currentSection === 'required_constraints') {
       requiredConstraints.push({ name: key, expr: val, line: i });
+    } else if (currentSection === 'workspace' && key === 'members' && rawVal.startsWith('[')) {
+      const itemRe = /"([^"]+)"|'([^']+)'/g;
+      let m: RegExpExecArray | null;
+      while ((m = itemRe.exec(rawVal)) !== null) {
+        workspaceMembers.push(m[1] ?? m[2]);
+      }
     }
   }
 
@@ -193,6 +221,7 @@ export function parseVeylTomlMetadata(raw: string): ParsedVeylToml {
     dependencies,
     constraints,
     requiredConstraints,
+    workspaceMembers,
   };
 }
 
@@ -232,6 +261,103 @@ export function parseLoomVerifyJson(raw: string): ParsedLoomVerify | undefined {
       verified: parsed.status === 'verified',
       rootChecksum: parsed.root_checksum,
       verifiedPackages: typeof parsed.verified_packages === 'number' ? parsed.verified_packages : 0,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+export function buildAuditArgs(manifestDir: string, offline = false): string[] {
+  const args = ['--manifest-dir', manifestDir, 'audit', '--format', 'json'];
+  if (offline) {
+    args.push('--offline');
+  }
+  return args;
+}
+
+export function buildSbomArgs(
+  manifestDir: string,
+  format: LoomSbomFormat,
+  outFile?: string
+): string[] {
+  const args = ['--manifest-dir', manifestDir, 'sbom', '--format', format, '--deterministic'];
+  if (outFile) {
+    args.push('--out', outFile);
+  }
+  return args;
+}
+
+export function parseLoomAuditJson(raw: string): ParsedLoomAudit | undefined {
+  try {
+    const parsed = JSON.parse(stripAnsi(raw)) as {
+      advisories?: Array<{
+        package?: string;
+        severity?: string;
+        title?: string;
+        message?: string;
+        id?: string;
+      }>;
+      findings?: Array<{
+        package?: string;
+        severity?: string;
+        title?: string;
+        message?: string;
+        id?: string;
+      }>;
+      clean?: boolean;
+    };
+    if (!parsed || typeof parsed !== 'object') {
+      return undefined;
+    }
+    const rawItems = parsed.advisories ?? parsed.findings ?? [];
+    const findings: LoomAuditFinding[] = rawItems.map((item) => ({
+      packageName: String(item.package ?? 'unknown'),
+      severity: String(item.severity ?? 'medium'),
+      title: String(item.title ?? item.message ?? 'Audit finding'),
+      advisoryId: typeof item.id === 'string' ? item.id : undefined,
+    }));
+    return {
+      clean: typeof parsed.clean === 'boolean' ? parsed.clean : findings.length === 0,
+      findings,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+export function parseLoomCompatJson(raw: string): ParsedLoomCompat | undefined {
+  try {
+    const parsed = JSON.parse(stripAnsi(raw)) as {
+      compatibility?: string;
+      verdict?: string;
+      breaking?: unknown[];
+      strengthening?: unknown[];
+      summary?: string;
+    };
+    if (!parsed || typeof parsed !== 'object') {
+      return undefined;
+    }
+    const rawVerdict = String(parsed.compatibility ?? parsed.verdict ?? '').toLowerCase();
+    const hasBreaking = Array.isArray(parsed.breaking) && parsed.breaking.length > 0;
+    const hasStrengthening = Array.isArray(parsed.strengthening) && parsed.strengthening.length > 0;
+
+    let verdict: ParsedLoomCompat['verdict'] = 'unknown';
+    let marker: ParsedLoomCompat['marker'] = '●';
+    if (rawVerdict.includes('break') || hasBreaking) {
+      verdict = 'breaking';
+      marker = '✕';
+    } else if (rawVerdict.includes('strength') || hasStrengthening) {
+      verdict = 'strengthening';
+      marker = '▲';
+    } else if (rawVerdict.includes('preserv') || rawVerdict.includes('compat')) {
+      verdict = 'preserving';
+      marker = '●';
+    }
+
+    return {
+      verdict,
+      marker,
+      summary: parsed.summary ?? `Compatibility: ${verdict}`,
     };
   } catch {
     return undefined;
