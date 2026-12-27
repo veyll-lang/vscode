@@ -3,9 +3,13 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {
+  buildDiffArgs,
   buildExplainArgs,
   buildExportArgs,
+  buildIndexArgs,
+  buildInspectArgs,
   isTraceFile,
+  parseTraceDiffJson,
   parseTraceInspectJson,
   parseTraceVerifyJson,
   resolveDapExecutableArgs,
@@ -105,6 +109,7 @@ describe('Veyll Trace & DAP Helpers', () => {
   });
 
   it('records, verifies, inspects, and exports a live .vyltrace bundle when installed', async function () {
+    this.timeout(10_000);
     const tc = await discoverToolchain();
     if (!tc.veyl.path || !tc.veylTrace.path) {
       this.skip();
@@ -138,9 +143,56 @@ describe('Veyll Trace & DAP Helpers', () => {
       );
       assert.equal(exportRes.exitCode, 0, exportRes.stderr);
       assert.ok(exportRes.stdout.trim().length > 0);
+
+      const indexRes = await runCli(tc.veylTrace.path, buildIndexArgs(tracePath));
+      assert.equal(indexRes.exitCode, 0, indexRes.stderr);
+      assert.ok(fs.existsSync(`${tracePath}.idx`));
+
+      const indexedInspect = await runCli(
+        tc.veylTrace.path,
+        buildInspectArgs(tracePath, { indexed: true })
+      );
+      assert.equal(indexedInspect.exitCode, 0, indexedInspect.stderr);
+      assert.ok(parseTraceInspectJson(indexedInspect.stdout)?.verified);
+
+      const diffRes = await runCli(
+        tc.veylTrace.path,
+        buildDiffArgs(tracePath, { rightFile: tracePath, json: true })
+      );
+      assert.equal(diffRes.exitCode, 0, diffRes.stderr);
+      const parsedDiff = parseTraceDiffJson(diffRes.stdout);
+      assert.ok(parsedDiff);
+      assert.equal(parsedDiff.identical, true);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  it('builds diff, index, and indexed inspect CLI arguments', () => {
+    assert.deepEqual(
+      buildDiffArgs('a.vyltrace', {
+        rightFile: 'b.vyltrace',
+        structural: true,
+        allTicks: true,
+        unified: true,
+      }),
+      ['diff', '--structural', '--all-ticks', '--unified', 'a.vyltrace', 'b.vyltrace']
+    );
+    assert.deepEqual(buildDiffArgs('a.vyltrace', { timelines: [1, 2], json: true }), [
+      'diff',
+      '--json',
+      '--timelines',
+      '1,2',
+      'a.vyltrace',
+    ]);
+    assert.deepEqual(buildIndexArgs('a.vyltrace', 'a.idx'), ['index', '--json', '--out', 'a.idx', 'a.vyltrace']);
+    assert.deepEqual(buildInspectArgs('a.vyltrace', { indexed: true, verifyHash: true }), [
+      'inspect',
+      '--json',
+      '--indexed',
+      '--verify-hash',
+      'a.vyltrace',
+    ]);
   });
 
   it('recognizes .vyltrace / .vyltrace.zst and parses deltas, pruned, and converged arrays', () => {

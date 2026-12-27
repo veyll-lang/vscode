@@ -84,11 +84,15 @@ describe('Extension Manifest (package.json)', () => {
       'veyll.trace.verifyBundle',
       'veyll.trace.query',
       'veyll.trace.export',
+      'veyll.trace.whatIf',
+      'veyll.trace.diff',
+      'veyll.trace.buildIndex',
     ]) {
       assert.ok(commandIds.includes(cmd), `Missing command ${cmd}`);
     }
 
     assert.equal(pkg.contributes.debuggers[0].type, 'veyltrace');
     assert.equal(pkg.contributes.problemMatchers[0].name, 'veyll');
+    assert.equal(pkg.contributes.customEditors[0].viewType, 'veyll.traceEditor');
   });
 });
