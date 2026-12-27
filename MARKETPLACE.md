@@ -13,7 +13,7 @@
 
 <br>
 
-[Roadmap](https://github.com/veyll-lang/vscode/blob/main/ROADMAP.md) · [Patch Guide](https://github.com/veyll-lang/vscode/blob/main/PATCHES.md) · [Changelog](https://github.com/veyll-lang/vscode/blob/main/CHANGELOG.md) · [Veyll](https://github.com/veyll-lang/veyll) · [Trace](https://github.com/veyll-lang/trace) · [Loom](https://github.com/veyll-lang/loom)
+[Changelog](https://github.com/veyll-lang/vscode/blob/main/CHANGELOG.md) · [Veyll](https://github.com/veyll-lang/veyll) · [Trace](https://github.com/veyll-lang/trace) · [Loom](https://github.com/veyll-lang/loom)
 
 </div>
 

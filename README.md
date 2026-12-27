@@ -16,7 +16,7 @@
 
 <br><br>
 
-[Roadmap](ROADMAP.md) · [Patch Guide](PATCHES.md) · [Changelog](CHANGELOG.md) · [Veyll](https://github.com/veyll-lang/veyll) · [Trace](https://github.com/veyll-lang/trace) · [Loom](https://github.com/veyll-lang/loom)
+[Changelog](CHANGELOG.md) · [Veyll](https://github.com/veyll-lang/veyll) · [Trace](https://github.com/veyll-lang/trace) · [Loom](https://github.com/veyll-lang/loom)
 
 </div>
 
