@@ -1,15 +1,47 @@
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { TimelineDagPanel } from '../views/timelineDag.js';
 import { runCli, type ToolchainDiscoveryResult } from '../toolchain.js';
+import {
+  buildExplainArgs,
+  buildExportArgs,
+  parseTraceVerifyJson,
+  type TraceExportFormat,
+} from './traceParser.js';
 
 export function registerTraceDebugCommands(
   context: vscode.ExtensionContext,
   getToolchain: () => ToolchainDiscoveryResult,
   getTimelinePanel: () => TimelineDagPanel
 ): void {
+  const traceOutput = vscode.window.createOutputChannel('Veyll Trace');
+  context.subscriptions.push(traceOutput);
+
   const getActiveVeylSession = (): vscode.DebugSession | undefined => {
     const active = vscode.debug.activeDebugSession;
     return active?.type === 'veyltrace' ? active : undefined;
+  };
+
+  const resolveTraceBundle = async (uri?: vscode.Uri): Promise<string | undefined> => {
+    const targetUri = uri ?? vscode.window.activeTextEditor?.document.uri;
+    if (targetUri && targetUri.fsPath.endsWith('.vyltrace')) {
+      return targetUri.fsPath;
+    }
+    const found = await vscode.workspace.findFiles('**/*.vyltrace', '**/node_modules/**', 10);
+    if (found.length === 0) {
+      void vscode.window.showInformationMessage(
+        'No .vyltrace bundle found in workspace. Run "Veyll Trace: Record .vyltrace & Open DAG" first.'
+      );
+      return undefined;
+    }
+    if (found.length === 1) {
+      return found[0].fsPath;
+    }
+    const picked = await vscode.window.showQuickPick(
+      found.map((f) => ({ label: vscode.workspace.asRelativePath(f), path: f.fsPath })),
+      { placeHolder: 'Select .vyltrace bundle' }
+    );
+    return picked?.path;
   };
 
   context.subscriptions.push(
@@ -32,7 +64,11 @@ export function registerTraceDebugCommands(
       try {
         await session.customRequest('stepBack', { threadId: 1 });
       } catch {
-        await vscode.commands.executeCommand('workbench.action.debug.stepBack');
+        try {
+          await session.customRequest('reverseContinue', { threadId: 1 });
+        } catch {
+          await vscode.commands.executeCommand('workbench.action.debug.stepBack');
+        }
       }
     }),
 
@@ -41,7 +77,8 @@ export function registerTraceDebugCommands(
       const input = await vscode.window.showInputBox({
         prompt: 'Enter target logical tick (t >= 0)',
         placeHolder: '0',
-        validateInput: (val) => (/^\d+$/.test(val.trim()) ? null : 'Tick must be a non-negative integer'),
+        validateInput: (val) =>
+          /^\d+$/.test(val.trim()) ? null : 'Tick must be a non-negative integer',
       });
       if (input === undefined) {
         return;
@@ -140,26 +177,19 @@ export function registerTraceDebugCommands(
         return;
       }
 
-      const traceFiles = await vscode.workspace.findFiles('**/*.vyltrace', '**/node_modules/**', 5);
-      if (traceFiles.length === 0) {
-        void vscode.window.showInformationMessage(
-          `No .vyltrace bundle found in workspace. Run \`veyl run --save-trace out.vyltrace\` first.`
-        );
+      const bundlePath = await resolveTraceBundle();
+      if (!bundlePath) {
         return;
       }
 
-      const res = await runCli(tc.veylTrace.path, [
-        'explain',
-        '--json',
-        '--predicate',
-        variable,
-        traceFiles[0].fsPath,
-      ]);
-      const out = vscode.window.createOutputChannel('Veyll Trace Causality');
-      out.clear();
-      out.appendLine(`Causality Slice for '${variable}' (${traceFiles[0].fsPath}):`);
-      out.appendLine(res.stdout || res.stderr);
-      out.show(true);
+      const res = await runCli(
+        tc.veylTrace.path,
+        buildExplainArgs(bundlePath, { predicate: variable })
+      );
+      traceOutput.clear();
+      traceOutput.appendLine(`Causality Slice for '${variable}' (${bundlePath}):`);
+      traceOutput.appendLine(res.stdout || res.stderr);
+      traceOutput.show(true);
     }),
 
     vscode.commands.registerCommand('veyll.trace.openTimelineDag', async (uri?: vscode.Uri) => {
@@ -176,6 +206,133 @@ export function registerTraceDebugCommands(
       if (traceFiles.length > 0) {
         await panel.loadTraceFile(traceFiles[0].fsPath);
       }
+    }),
+
+    vscode.commands.registerCommand('veyll.trace.recordAndOpen', async (uri?: vscode.Uri) => {
+      const tc = getToolchain();
+      const target = uri ?? vscode.window.activeTextEditor?.document.uri;
+      if (!tc.veyl.path || !target || target.scheme !== 'file' || !target.fsPath.endsWith('.vyl')) {
+        void vscode.window.showInformationMessage('Open a .vyl file to record a .vyltrace bundle.');
+        return;
+      }
+
+      const outPath = path.join(path.dirname(target.fsPath), 'out.vyltrace');
+      const veylBin = tc.veyl.path;
+      const res = await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: 'Veyll Trace: Recording deterministic .vyltrace…',
+          cancellable: false,
+        },
+        () => runCli(veylBin, ['run', '--save-trace', outPath, target.fsPath])
+      );
+
+      if (res.exitCode !== 0) {
+        traceOutput.clear();
+        traceOutput.appendLine(res.stdout || res.stderr);
+        void vscode.window.showErrorMessage('✕ Failed to record .vyltrace.', 'Show Output').then((c) => {
+          if (c === 'Show Output') {
+            traceOutput.show(true);
+          }
+        });
+        return;
+      }
+
+      await getTimelinePanel().loadTraceFile(outPath);
+    }),
+
+    vscode.commands.registerCommand('veyll.trace.verifyBundle', async (uri?: vscode.Uri) => {
+      const tc = getToolchain();
+      if (!tc.veylTrace.path) {
+        void vscode.window.showWarningMessage('▲ `veyl-trace` is required to verify .vyltrace bundles.');
+        return;
+      }
+      const bundlePath = await resolveTraceBundle(uri);
+      if (!bundlePath) {
+        return;
+      }
+
+      const res = await runCli(tc.veylTrace.path, ['verify', '--json', bundlePath]);
+      const parsed = parseTraceVerifyJson(res.stdout);
+      if (parsed?.valid) {
+        void vscode.window.showInformationMessage(
+          `● Verified ${path.basename(bundlePath)} (${parsed.verifiedTicks ?? 0} ticks, schema ${parsed.schemaVersion ?? '1.0.0'}).`
+        );
+      } else {
+        traceOutput.clear();
+        traceOutput.appendLine(res.stdout || res.stderr);
+        void vscode.window
+          .showErrorMessage(`✕ Verification failed for ${path.basename(bundlePath)}.`, 'Show Output')
+          .then((c) => {
+            if (c === 'Show Output') {
+              traceOutput.show(true);
+            }
+          });
+      }
+    }),
+
+    vscode.commands.registerCommand('veyll.trace.query', async (uri?: vscode.Uri) => {
+      const tc = getToolchain();
+      if (!tc.veylTrace.path) {
+        void vscode.window.showWarningMessage('▲ `veyl-trace` is required to query traces.');
+        return;
+      }
+      const bundlePath = await resolveTraceBundle(uri);
+      if (!bundlePath) {
+        return;
+      }
+      const expr = await vscode.window.showInputBox({
+        prompt: 'Enter trace predicate or state query expression',
+        placeHolder: 'State >= 0',
+      });
+      if (!expr?.trim()) {
+        return;
+      }
+
+      const res = await runCli(tc.veylTrace.path, ['query', '--json', expr.trim(), bundlePath]);
+      traceOutput.clear();
+      traceOutput.appendLine(`Query: ${expr.trim()} (${bundlePath})`);
+      traceOutput.appendLine(res.stdout || res.stderr);
+      traceOutput.show(true);
+    }),
+
+    vscode.commands.registerCommand('veyll.trace.export', async (uri?: vscode.Uri) => {
+      const tc = getToolchain();
+      if (!tc.veylTrace.path) {
+        void vscode.window.showWarningMessage('▲ `veyl-trace` is required to export traces.');
+        return;
+      }
+      const bundlePath = await resolveTraceBundle(uri);
+      if (!bundlePath) {
+        return;
+      }
+
+      const formatPick = await vscode.window.showQuickPick(
+        [
+          { label: 'mermaid', description: 'Mermaid diagram' },
+          { label: 'dot', description: 'Graphviz DOT graph' },
+          { label: 'markdown', description: 'Markdown summary' },
+          { label: 'csv', description: 'Comma-separated tick table' },
+          { label: 'ndjson', description: 'Newline-delimited JSON events' },
+        ],
+        { placeHolder: 'Select trace export format' }
+      );
+      if (!formatPick) {
+        return;
+      }
+
+      const format = formatPick.label as TraceExportFormat;
+      const res = await runCli(tc.veylTrace.path, buildExportArgs(bundlePath, format));
+      if (res.exitCode !== 0 && !res.stdout.trim()) {
+        void vscode.window.showErrorMessage(`✕ Export failed: ${res.stderr}`);
+        return;
+      }
+
+      const doc = await vscode.workspace.openTextDocument({
+        language: format === 'markdown' ? 'markdown' : 'plaintext',
+        content: res.stdout,
+      });
+      await vscode.window.showTextDocument(doc, vscode.ViewColumn.Beside);
     })
   );
 }

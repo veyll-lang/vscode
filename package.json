@@ -333,6 +333,26 @@
         "icon": "$(type-hierarchy-sub)"
       },
       {
+        "command": "veyll.trace.recordAndOpen",
+        "title": "Veyll Trace: Record .vyltrace & Open DAG",
+        "icon": "$(record)"
+      },
+      {
+        "command": "veyll.trace.verifyBundle",
+        "title": "Veyll Trace: Verify .vyltrace Bundle",
+        "icon": "$(verified)"
+      },
+      {
+        "command": "veyll.trace.query",
+        "title": "Veyll Trace: Query Trace Predicate...",
+        "icon": "$(search)"
+      },
+      {
+        "command": "veyll.trace.export",
+        "title": "Veyll Trace: Export Trace...",
+        "icon": "$(export)"
+      },
+      {
         "command": "veyll.loom.init",
         "title": "Loom: Init Package...",
         "icon": "$(new-folder)"
@@ -455,6 +475,16 @@
           "command": "veyll.trace.openTimelineDag",
           "when": "editorLangId == 'veyll' || resourceExtname == '.vyltrace'",
           "group": "veyll@3"
+        },
+        {
+          "command": "veyll.trace.recordAndOpen",
+          "when": "editorLangId == 'veyll'",
+          "group": "veyll@4"
+        },
+        {
+          "command": "veyll.trace.verifyBundle",
+          "when": "resourceExtname == '.vyltrace'",
+          "group": "veyll@5"
         }
       ],
       "view/title": [

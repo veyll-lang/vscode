@@ -9,6 +9,7 @@ import { VeyllDiagnosticCodeActionProvider, VeyllLspManager } from './lsp/client
 import { VeyllDocumentFormattingProvider, VeyllTaskProvider } from './tasks/provider.js';
 import {
   VeyllDebugAdapterDescriptorFactory,
+  VeyllDebugAdapterTrackerFactory,
   VeyllDebugConfigurationProvider,
 } from './debug/adapter.js';
 import { registerTraceDebugCommands } from './debug/commands.js';
@@ -129,6 +130,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.debug.registerDebugConfigurationProvider(
       'veyltrace',
       new VeyllDebugConfigurationProvider()
+    ),
+    vscode.debug.registerDebugAdapterTrackerFactory(
+      'veyltrace',
+      new VeyllDebugAdapterTrackerFactory(() => timelineDag)
     )
   );
 
