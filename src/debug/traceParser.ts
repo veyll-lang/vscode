@@ -1,0 +1,156 @@
+import * as path from 'node:path';
+import { stripAnsi } from '../tasks/diagnostics.js';
+
+export type TraceExportFormat = 'dot' | 'mermaid' | 'ndjson' | 'csv' | 'markdown' | 'json-diff' | 'html';
+
+export interface TraceTimelineSummary {
+  id: number;
+  maxTick: number;
+  finalHash?: string;
+  hasSnapshots: boolean;
+  status: string;
+}
+
+export interface ParsedTraceSummary {
+  sourceFile?: string;
+  activeTimeline: number;
+  activeTick: number;
+  verified: boolean;
+  snapshotTick: number;
+  snapshotHash?: string;
+  snapshotValues: Record<string, unknown>;
+  timelines: TraceTimelineSummary[];
+}
+
+export interface ParsedTraceVerify {
+  valid: boolean;
+  schemaVersion?: string;
+  totalTicks?: number;
+  verifiedTicks?: number;
+  mismatches: number;
+}
+
+export interface ExplainOptions {
+  timeline?: number;
+  tick?: number;
+  predicate?: string;
+  whatIf?: string;
+  constraint?: string;
+}
+
+export function resolveDapExecutableArgs(binaryPath: string): string[] {
+  const base = path.basename(binaryPath).toLowerCase();
+  return base.includes('dap') ? ['--stdio'] : ['dap', '--stdio'];
+}
+
+export function parseTraceInspectJson(raw: string): ParsedTraceSummary | undefined {
+  try {
+    const parsed = JSON.parse(stripAnsi(raw)) as {
+      active_tick?: number;
+      active_timeline?: number;
+      source_file?: string;
+      snapshot?: {
+        tick?: number;
+        root_hash?: string;
+        values?: Record<string, unknown>;
+      };
+      timelines?: Array<{
+        id: number;
+        max_tick: number;
+        final_hash?: string;
+        has_snapshots?: boolean;
+        status?: string;
+      }>;
+      verification?: {
+        valid?: boolean;
+      };
+    };
+
+    if (!parsed || typeof parsed !== 'object') {
+      return undefined;
+    }
+
+    const activeTimeline = typeof parsed.active_timeline === 'number' ? parsed.active_timeline : 1;
+    const activeTick = typeof parsed.active_tick === 'number' ? parsed.active_tick : 0;
+    const timelines: TraceTimelineSummary[] = (
+      parsed.timelines ?? [{ id: activeTimeline, max_tick: activeTick }]
+    ).map((tl) => ({
+      id: tl.id,
+      maxTick: typeof tl.max_tick === 'number' ? tl.max_tick : 0,
+      finalHash: tl.final_hash,
+      hasSnapshots: Boolean(tl.has_snapshots),
+      status: tl.status ?? 'Active',
+    }));
+
+    return {
+      sourceFile: parsed.source_file,
+      activeTimeline,
+      activeTick,
+      verified: parsed.verification?.valid ?? true,
+      snapshotTick: parsed.snapshot?.tick ?? activeTick,
+      snapshotHash: parsed.snapshot?.root_hash,
+      snapshotValues: parsed.snapshot?.values ?? {},
+      timelines,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+export function parseTraceVerifyJson(raw: string): ParsedTraceVerify | undefined {
+  try {
+    const parsed = JSON.parse(stripAnsi(raw)) as {
+      valid?: boolean;
+      schema_version?: string;
+      total_ticks?: number;
+      verified_ticks?: number;
+      mismatches?: unknown[];
+    };
+    if (typeof parsed.valid !== 'boolean') {
+      return undefined;
+    }
+    return {
+      valid: parsed.valid,
+      schemaVersion: parsed.schema_version,
+      totalTicks: parsed.total_ticks,
+      verifiedTicks: parsed.verified_ticks,
+      mismatches: Array.isArray(parsed.mismatches) ? parsed.mismatches.length : 0,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+export function buildExplainArgs(traceFile: string, options: ExplainOptions = {}): string[] {
+  const args = ['explain', '--json'];
+  if (typeof options.timeline === 'number') {
+    args.push('--timeline', String(options.timeline));
+  }
+  if (typeof options.tick === 'number') {
+    args.push('--tick', String(options.tick));
+  }
+  if (options.predicate) {
+    args.push('--predicate', options.predicate);
+  }
+  if (options.whatIf) {
+    args.push('--what-if', options.whatIf);
+  }
+  if (options.constraint) {
+    args.push('--constraint', options.constraint);
+  }
+  args.push(traceFile);
+  return args;
+}
+
+export function buildExportArgs(
+  traceFile: string,
+  format: TraceExportFormat,
+  outFile?: string
+): string[] {
+  const args = ['export', '--format', format];
+  if (outFile) {
+    args.push('--out', outFile);
+  }
+  args.push(traceFile);
+  return args;
+}
