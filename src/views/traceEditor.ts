@@ -1,6 +1,10 @@
 import * as vscode from 'vscode';
 import type { ToolchainDiscoveryResult } from '../toolchain.js';
-import { buildTimelineDagHtml, inspectAndPostTrace } from './timelineDag.js';
+import {
+  buildTimelineDagHtml,
+  handleTimelineWebviewMessage,
+  inspectAndPostTrace,
+} from './timelineDag.js';
 
 class VeyllTraceDocument implements vscode.CustomDocument {
   constructor(public readonly uri: vscode.Uri) {}
@@ -34,19 +38,10 @@ export class VeyllTraceEditorProvider
     webviewPanel.webview.html = buildTimelineDagHtml(this.extensionUri, webviewPanel.webview);
 
     webviewPanel.webview.onDidReceiveMessage(
-      async (msg: { type?: string; hash?: string }) => {
-        if (msg.type === 'copyHash' && msg.hash) {
-          await vscode.env.clipboard.writeText(msg.hash);
-          void vscode.window.showInformationMessage('● Copied BLAKE3 root hash to clipboard.');
-        } else if (msg.type === 'pickTraceFile') {
-          const picked = await vscode.window.showOpenDialog({
-            canSelectMany: false,
-            filters: { 'Veyll Trace': ['vyltrace', 'zst'] },
-          });
-          if (picked?.[0]) {
-            await inspectAndPostTrace(webviewPanel.webview, this.getToolchain, picked[0].fsPath);
-          }
-        }
+      async (msg: { type?: string; timelineId?: number; tick?: number; hash?: string }) => {
+        await handleTimelineWebviewMessage(msg, (filePath) =>
+          inspectAndPostTrace(webviewPanel.webview, this.getToolchain, filePath)
+        );
       }
     );
 

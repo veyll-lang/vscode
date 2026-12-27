@@ -520,6 +520,21 @@
           "command": "veyll.trace.verifyBundle",
           "when": "resourceExtname == '.vyltrace'",
           "group": "veyll@5"
+        },
+        {
+          "command": "veyll.trace.whatIf",
+          "when": "resourceExtname == '.vyltrace'",
+          "group": "veyll@6"
+        },
+        {
+          "command": "veyll.trace.diff",
+          "when": "resourceExtname == '.vyltrace'",
+          "group": "veyll@7"
+        },
+        {
+          "command": "veyll.trace.buildIndex",
+          "when": "resourceExtname == '.vyltrace'",
+          "group": "veyll@8"
         }
       ],
       "view/title": [

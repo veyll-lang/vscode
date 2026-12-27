@@ -79,7 +79,7 @@ export async function inspectAndPostTrace(
   }
 
   const hasIdx = fs.existsSync(`${tracePath}.idx`);
-  const args = buildInspectArgs(tracePath, { indexed: hasIdx });
+  const args = buildInspectArgs(tracePath, { indexed: hasIdx, verifyHash: hasIdx });
   const res = await runCli(tc.veylTrace.path, args);
   if (res.exitCode !== 0 && !res.stdout) {
     void vscode.window.showErrorMessage(`✕ Failed to inspect ${tracePath}: ${res.stderr}`);
@@ -140,6 +140,36 @@ export async function inspectAndPostTrace(
   });
 }
 
+export async function handleTimelineWebviewMessage(
+  msg: { type?: string; timelineId?: number; tick?: number; hash?: string },
+  onPickTrace: (filePath: string) => Promise<void>
+): Promise<void> {
+  if (msg.type === 'jumpToNode' && typeof msg.tick === 'number') {
+    const session = vscode.debug.activeDebugSession;
+    if (session?.type === 'veyltrace') {
+      try {
+        await session.customRequest('veyll/jumpToTick', {
+          timelineId: msg.timelineId ?? 1,
+          tick: msg.tick,
+        });
+      } catch {
+        // Ignore if session does not support custom jump
+      }
+    }
+  } else if (msg.type === 'copyHash' && msg.hash) {
+    await vscode.env.clipboard.writeText(msg.hash);
+    void vscode.window.showInformationMessage('● Copied BLAKE3 root hash to clipboard.');
+  } else if (msg.type === 'pickTraceFile') {
+    const picked = await vscode.window.showOpenDialog({
+      canSelectMany: false,
+      filters: { 'Veyll Trace': ['vyltrace', 'zst'] },
+    });
+    if (picked?.[0]) {
+      await onPickTrace(picked[0].fsPath);
+    }
+  }
+}
+
 export class TimelineDagPanel {
   private panel: vscode.WebviewPanel | undefined;
 
@@ -171,30 +201,7 @@ export class TimelineDagPanel {
 
     this.panel.webview.onDidReceiveMessage(
       async (msg: { type?: string; timelineId?: number; tick?: number; hash?: string }) => {
-        if (msg.type === 'jumpToNode' && typeof msg.tick === 'number') {
-          const session = vscode.debug.activeDebugSession;
-          if (session?.type === 'veyltrace') {
-            try {
-              await session.customRequest('veyll/jumpToTick', {
-                timelineId: msg.timelineId ?? 1,
-                tick: msg.tick,
-              });
-            } catch {
-              // Ignore if session does not support custom jump
-            }
-          }
-        } else if (msg.type === 'copyHash' && msg.hash) {
-          await vscode.env.clipboard.writeText(msg.hash);
-          void vscode.window.showInformationMessage('● Copied BLAKE3 root hash to clipboard.');
-        } else if (msg.type === 'pickTraceFile') {
-          const picked = await vscode.window.showOpenDialog({
-            canSelectMany: false,
-            filters: { 'Veyll Trace': ['vyltrace', 'zst'] },
-          });
-          if (picked?.[0]) {
-            await this.loadTraceFile(picked[0].fsPath);
-          }
-        }
+        await handleTimelineWebviewMessage(msg, (filePath) => this.loadTraceFile(filePath));
       }
     );
 
