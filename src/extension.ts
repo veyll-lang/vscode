@@ -220,7 +220,36 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   for (const doc of vscode.workspace.textDocuments) {
     lspManager.validateManifestDocument(doc);
   }
+  const vylWatcher = vscode.workspace.createFileSystemWatcher('**/*.vyl');
+  const manifestWatcher = vscode.workspace.createFileSystemWatcher('**/veyl.{toml,lock}');
+  let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+  const scheduleTreeRefresh = (kind: 'constraints' | 'packages') => {
+    if (refreshTimer) {
+      clearTimeout(refreshTimer);
+    }
+    refreshTimer = setTimeout(() => {
+      if (kind === 'constraints') {
+        constraintsProvider.refresh();
+      } else {
+        packagesProvider.refresh();
+      }
+    }, 250);
+  };
+
   context.subscriptions.push(
+    vylWatcher,
+    manifestWatcher,
+    {
+      dispose: () => {
+        if (refreshTimer) {
+          clearTimeout(refreshTimer);
+        }
+      },
+    },
+    vylWatcher.onDidCreate(() => scheduleTreeRefresh('constraints')),
+    vylWatcher.onDidDelete(() => scheduleTreeRefresh('constraints')),
+    manifestWatcher.onDidCreate(() => scheduleTreeRefresh('packages')),
+    manifestWatcher.onDidDelete(() => scheduleTreeRefresh('packages')),
     vscode.workspace.onDidOpenTextDocument((doc) => lspManager?.validateManifestDocument(doc)),
     vscode.workspace.onDidChangeTextDocument((e) => lspManager?.validateManifestDocument(e.document)),
     vscode.workspace.onDidSaveTextDocument(async (doc) => {

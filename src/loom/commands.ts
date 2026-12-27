@@ -100,6 +100,10 @@ export function registerLoomCommands(
       const name = await vscode.window.showInputBox({
         prompt: 'Package name',
         value: path.basename(dir).toLowerCase().replace(/[^a-z0-9_-]/g, '_'),
+        validateInput: (val) =>
+          /^(@[a-z0-9-]+\/)?[a-z][a-z0-9_-]*$/.test(val.trim())
+            ? null
+            : 'Use lowercase letters, digits, _ or - (optional @org/ prefix)',
       });
       if (!name) {
         return;
@@ -134,6 +138,10 @@ export function registerLoomCommands(
       const spec = await vscode.window.showInputBox({
         prompt: 'Package spec to add (<name> or <name>@<version-req>)',
         placeHolder: 'core_math@^1.0.0',
+        validateInput: (val) =>
+          /^(@[a-z0-9-]+\/)?[a-z][a-z0-9_-]*(@[^\s]+)?$/.test(val.trim())
+            ? null
+            : 'Enter <name> or <name>@<version-req>',
       });
       if (!spec?.trim()) {
         return;
