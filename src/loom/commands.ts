@@ -3,7 +3,14 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { runCli, runLoomDoctor, type ToolchainDiscoveryResult } from '../toolchain.js';
 import type { ProofInspectorPanel } from '../views/proofInspector.js';
-import { parseVeylTomlMetadata } from './parser.js';
+import {
+  buildAuditArgs,
+  buildSbomArgs,
+  parseLoomAuditJson,
+  parseLoomCompatJson,
+  parseVeylTomlMetadata,
+  type LoomSbomFormat,
+} from './parser.js';
 
 export function getWorkspaceManifestDir(): string | undefined {
   const active = vscode.window.activeTextEditor?.document.uri;
@@ -29,7 +36,8 @@ export function registerLoomCommands(
   refreshViews: () => void
 ): void {
   const output = vscode.window.createOutputChannel('Veyll Loom');
-  context.subscriptions.push(output);
+  const auditDiagnostics = vscode.languages.createDiagnosticCollection('veyll-loom-audit');
+  context.subscriptions.push(output, auditDiagnostics);
 
   const requireLoom = (): string | undefined => {
     const tc = getToolchain();
@@ -294,7 +302,128 @@ export function registerLoomCommands(
         return;
       }
       output.show(true);
-      await runLoomAndReport('Loom compat', ['compat', oldTarget, newTarget], dir);
+      const res = await runLoomAndReport(
+        'Loom compat',
+        ['compat', '--json', oldTarget, newTarget],
+        dir
+      );
+      if (res) {
+        const compat = parseLoomCompatJson(res.stdout);
+        if (compat) {
+          void vscode.window.showInformationMessage(`${compat.marker} ${compat.summary}`);
+        }
+      }
+    }),
+
+    vscode.commands.registerCommand('veyll.loom.audit', async () => {
+      const loom = requireLoom();
+      const dir = getWorkspaceManifestDir();
+      if (!loom || !dir) {
+        return;
+      }
+
+      const res = await runCli(loom, buildAuditArgs(dir, true), dir, 30_000);
+      const parsed = parseLoomAuditJson(res.stdout);
+      const lockUri = vscode.Uri.file(path.join(dir, 'veyl.lock'));
+
+      if (parsed && parsed.findings.length > 0) {
+        const diags = parsed.findings.map((f) => {
+          const sev =
+            f.severity === 'critical' || f.severity === 'high'
+              ? vscode.DiagnosticSeverity.Error
+              : vscode.DiagnosticSeverity.Warning;
+          const diag = new vscode.Diagnostic(
+            new vscode.Range(0, 0, 0, 1),
+            `${f.packageName}: ${f.title}`,
+            sev
+          );
+          diag.source = 'loom audit';
+          if (f.advisoryId) {
+            diag.code = f.advisoryId;
+          }
+          return diag;
+        });
+        auditDiagnostics.set(lockUri, diags);
+        void vscode.window.showWarningMessage(
+          `▲ Loom audit found ${parsed.findings.length} advisory/issue(s) in veyl.lock.`
+        );
+      } else if (res.exitCode === 0) {
+        auditDiagnostics.delete(lockUri);
+        void vscode.window.showInformationMessage('● Loom security audit clean (0 advisories).');
+      } else {
+        output.appendLine(res.stdout || res.stderr);
+        output.show(true);
+      }
+    }),
+
+    vscode.commands.registerCommand('veyll.loom.sbom', async () => {
+      const loom = requireLoom();
+      const dir = getWorkspaceManifestDir();
+      if (!loom || !dir) {
+        return;
+      }
+
+      const picked = await vscode.window.showQuickPick(
+        [
+          { label: 'cyclonedx', description: 'CycloneDX 1.5 JSON' },
+          { label: 'spdx', description: 'SPDX 2.3 JSON' },
+        ],
+        { placeHolder: 'Select SBOM format' }
+      );
+      if (!picked) {
+        return;
+      }
+
+      const format = picked.label as LoomSbomFormat;
+      const res = await runCli(loom, buildSbomArgs(dir, format), dir, 30_000);
+      if (res.exitCode !== 0 && !res.stdout.trim()) {
+        void vscode.window.showErrorMessage(`✕ SBOM generation failed: ${res.stderr}`);
+        return;
+      }
+
+      const doc = await vscode.workspace.openTextDocument({
+        language: 'json',
+        content: res.stdout || res.stderr,
+      });
+      await vscode.window.showTextDocument(doc, vscode.ViewColumn.Beside);
+    }),
+
+    vscode.commands.registerCommand('veyll.loom.tlog', async () => {
+      const loom = requireLoom();
+      const dir = getWorkspaceManifestDir();
+      if (!loom || !dir) {
+        return;
+      }
+      const sub = await vscode.window.showQuickPick(
+        [
+          { label: 'checkpoint', description: 'Query latest signed BLAKE3 Merkle checkpoint' },
+          { label: 'entries', description: 'List transparency log entries' },
+        ],
+        { placeHolder: 'Select loom-tlog action' }
+      );
+      if (!sub) {
+        return;
+      }
+      output.show(true);
+      await runLoomAndReport(`Loom tlog ${sub.label}`, ['tlog', sub.label], dir);
+    }),
+
+    vscode.commands.registerCommand('veyll.loom.lockWorkspace', async () => {
+      const dir = getWorkspaceManifestDir();
+      if (dir) {
+        await runLoomAndReport('Loom lock (workspace)', ['lock', '--workspace'], dir);
+      }
+    }),
+
+    vscode.commands.registerCommand('veyll.loom.verifyWorkspace', async () => {
+      const dir = getWorkspaceManifestDir();
+      if (dir) {
+        await runLoomAndReport(
+          'Loom verify (workspace)',
+          ['verify', '--workspace', '--proofs', '--tlog'],
+          dir
+        );
+      }
     }),
 
     vscode.commands.registerCommand('veyll.loom.verify', async () => {

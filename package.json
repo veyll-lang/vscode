@@ -463,6 +463,31 @@
         "icon": "$(shield)"
       },
       {
+        "command": "veyll.loom.audit",
+        "title": "Loom: Audit Security & Advisories",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "veyll.loom.sbom",
+        "title": "Loom: Export SBOM (CycloneDX / SPDX)...",
+        "icon": "$(file-text)"
+      },
+      {
+        "command": "veyll.loom.tlog",
+        "title": "Loom: Query Transparency Log (loom-tlog)",
+        "icon": "$(history)"
+      },
+      {
+        "command": "veyll.loom.lockWorkspace",
+        "title": "Loom: Lock Workspace",
+        "icon": "$(lock)"
+      },
+      {
+        "command": "veyll.loom.verifyWorkspace",
+        "title": "Loom: Verify Workspace Proofs",
+        "icon": "$(verified-filled)"
+      },
+      {
         "command": "veyll.views.refresh",
         "title": "Veyll: Refresh Views",
         "icon": "$(refresh)"
