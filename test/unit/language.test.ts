@@ -61,4 +61,26 @@ describe('Veyll Language Analyzer', () => {
     assert.ok(getTemporalKeywordDoc('~>')?.includes('transition'));
     assert.equal(getTemporalKeywordDoc('nonexistent_kw'), undefined);
   });
+
+  it('ignores block comments and string literals while supporting exists quantifiers', () => {
+    const tricky = [
+      '/* state Fake(t) : Int = 0',
+      '   forall x: x ~> 1 */',
+      'let msg: String = "forall y: y ~> 2"',
+      'pub constraint Reachable {',
+      '  exists k: State(k) > 0',
+      '}',
+    ].join('\n');
+
+    const syms = parseDocumentSymbols(tricky);
+    assert.deepEqual(
+      syms.map((s) => s.name),
+      ['Reachable']
+    );
+
+    const hints = computeInlayHints(tricky);
+    assert.equal(hints.length, 1);
+    assert.equal(hints[0].line, 4);
+    assert.equal(hints[0].label, ': Tick');
+  });
 });

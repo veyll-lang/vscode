@@ -120,6 +120,7 @@ describe('Loom Parsers & CLI Integration', () => {
   });
 
   it('runs live loom doctor, lock, tree, and verify against a temp package when installed', async function () {
+    this.timeout(10_000);
     const tc = await discoverToolchain();
     if (!tc.loom.path) {
       this.skip();

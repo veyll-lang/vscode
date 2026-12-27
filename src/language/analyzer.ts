@@ -72,14 +72,92 @@ export function getTemporalKeywordDoc(word: string): string | undefined {
   return TEMPORAL_DOCS[word];
 }
 
+function maskCommentsAndStrings(text: string): string {
+  const out: string[] = [];
+  let inBlock = 0;
+  let inLine = false;
+  let inString = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const next = text[i + 1];
+
+    if (ch === '\n' || ch === '\r') {
+      inLine = false;
+      inString = false;
+      out.push(ch);
+      continue;
+    }
+
+    if (inLine) {
+      out.push(' ');
+      continue;
+    }
+
+    if (inBlock > 0) {
+      if (ch === '/' && next === '*') {
+        inBlock++;
+        out.push(' ', ' ');
+        i++;
+      } else if (ch === '*' && next === '/') {
+        inBlock--;
+        out.push(' ', ' ');
+        i++;
+      } else {
+        out.push(' ');
+      }
+      continue;
+    }
+
+    if (inString) {
+      if (ch === '\\' && next !== undefined) {
+        out.push(' ', ' ');
+        i++;
+      } else if (ch === '"') {
+        inString = false;
+        out.push(' ');
+      } else {
+        out.push(' ');
+      }
+      continue;
+    }
+
+    if (ch === '/' && next === '/') {
+      inLine = true;
+      out.push(' ', ' ');
+      i++;
+      continue;
+    }
+
+    if (ch === '/' && next === '*') {
+      inBlock = 1;
+      out.push(' ', ' ');
+      i++;
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+      out.push(' ');
+      continue;
+    }
+
+    out.push(ch);
+  }
+
+  return out.join('');
+}
+
 export function parseDocumentSymbols(text: string): AnalyzedSymbol[] {
-  const lines = text.split(/\r?\n/);
+  const rawLines = text.split(/\r?\n/);
+  const maskedLines = maskCommentsAndStrings(text).split(/\r?\n/);
   const symbols: AnalyzedSymbol[] = [];
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
+  for (let i = 0; i < rawLines.length; i++) {
+    const rawLine = rawLines[i];
+    const line = maskedLines[i];
     const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('//')) {
+    if (!trimmed) {
       continue;
     }
 
@@ -139,10 +217,10 @@ export function parseDocumentSymbols(text: string): AnalyzedSymbol[] {
       continue;
     }
 
-    m = line.match(/^\s*test\s+(?:"([^"]+)"|([A-Za-z_][A-Za-z0-9_]*))/);
+    m = rawLine.match(/^\s*test\s+(?:"([^"]+)"|([A-Za-z_][A-Za-z0-9_]*))/);
     if (m) {
       const name = m[1] ?? m[2];
-      const idx = line.indexOf(name);
+      const idx = rawLine.indexOf(name);
       symbols.push({
         name,
         kind: 'test',
@@ -172,12 +250,12 @@ export function parseDocumentSymbols(text: string): AnalyzedSymbol[] {
 }
 
 export function extractSemanticTokens(text: string): AnalyzedSemanticToken[] {
-  const lines = text.split(/\r?\n/);
+  const maskedLines = maskCommentsAndStrings(text).split(/\r?\n/);
   const tokens: AnalyzedSemanticToken[] = [];
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (line.trim().startsWith('//')) {
+  for (let i = 0; i < maskedLines.length; i++) {
+    const line = maskedLines[i];
+    if (!line.trim()) {
       continue;
     }
 
@@ -268,25 +346,25 @@ export function extractSemanticTokens(text: string): AnalyzedSemanticToken[] {
 }
 
 export function computeInlayHints(text: string): AnalyzedInlayHint[] {
-  const lines = text.split(/\r?\n/);
+  const lines = maskCommentsAndStrings(text).split(/\r?\n/);
   const hints: AnalyzedInlayHint[] = [];
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (line.trim().startsWith('//')) {
+    if (!line.trim()) {
       continue;
     }
 
-    const forallRe = /\bforall\s+([A-Za-z_][A-Za-z0-9_]*)\s*:/g;
+    const quantRe = /\b(?:forall|exists)\s+([A-Za-z_][A-Za-z0-9_]*)\s*:/g;
     let m: RegExpExecArray | null;
-    while ((m = forallRe.exec(line)) !== null) {
+    while ((m = quantRe.exec(line)) !== null) {
       const varEnd = m.index + m[0].length - 1;
       hints.push({
         line: i,
         char: varEnd,
         label: ': Tick',
         kind: 'type',
-        tooltip: 'Universal temporal quantifier variable over logical ticks',
+        tooltip: 'Temporal quantifier variable over logical ticks',
       });
     }
 
