@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 120" width="1280" height="120" fill="none">
+  <style>
+    @keyframes vsFlow { 0% { stroke-dashoffset: 640; } 100% { stroke-dashoffset: 0; } }
+    .fa { stroke-dasharray: 96 544; animation: vsFlow 4.2s linear infinite; }
+    .fb { stroke-dasharray: 76 564; animation: vsFlow 4.2s linear infinite; animation-delay: -2.1s; }
+  </style>
+  <rect width="1280" height="120" fill="#F8F9FB"/>
+  <line x1="0" y1="1" x2="1280" y2="1" stroke="#D8DDE8"/>
+  <path d="M0 38 L520 38 L576 22 L704 22 L760 38 L1280 38" stroke="#D8DDE8" stroke-width="1.25"/>
+  <path d="M520 38 L576 54 L704 54 L760 38" stroke="#D8DDE8" stroke-width="1.25"/>
+  <path class="fa" d="M0 38 L520 38 L576 22 L704 22 L760 38 L1280 38" stroke="#2563EB" stroke-width="2" stroke-linecap="round"/>
+  <path class="fb" d="M0 38 L520 38 L576 54 L704 54 L760 38 L1280 38" stroke="#0D8A94" stroke-width="1.75" stroke-linecap="round"/>
+  <rect x="635" y="33" width="10" height="10" fill="#2563EB"/>
+  <g transform="translate(48, 70) scale(0.46)"><path d="M8 14H15L29 42L33 34H40L33 48H25L8 14Z" fill="#0E1117"/><path d="M35 28L43 14H50L42 28H35Z" fill="#2563EB"/><rect x="52" y="14" width="4" height="34" fill="#2563EB"/></g>
+  <text x="84" y="91" fill="#0E1117" font-family="'Space Grotesk', sans-serif" font-size="18" font-weight="500">Veyll for VS Code</text>
+  <text x="242" y="90" fill="#7C8496" font-family="'JetBrains Mono', monospace" font-size="11">· Temporal clarity in your editor.</text>
+  <text x="1232" y="90" text-anchor="end" fill="#7C8496" font-family="'JetBrains Mono', monospace" font-size="11">veyll-lang/vscode · MIT / Apache-2.0 · v1.0.0</text>
+</svg>

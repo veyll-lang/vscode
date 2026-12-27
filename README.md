@@ -10,9 +10,7 @@
 
 [![CI](https://github.com/veyll-lang/vscode/actions/workflows/ci.yml/badge.svg)](https://github.com/veyll-lang/vscode/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/veyll-lang/vscode/actions/workflows/codeql.yml/badge.svg)](https://github.com/veyll-lang/vscode/actions/workflows/codeql.yml)
-<img alt="VS Code >= 1.90.0" src="assets/readme/badges/badge-vscode.svg" height="20">
-<img alt="LSP + DAP" src="assets/readme/badges/badge-lsp-dap.svg" height="20">
-<img alt="Offline-First Zero CDN" src="assets/readme/badges/badge-offline.svg" height="20">
+<img alt="VS Code >= 1.91.0" src="assets/readme/badges/badge-vscode.svg" height="20">
 <img alt="WCAG 2.1 AA" src="assets/readme/badges/badge-wcag.svg" height="20">
 <img alt="MIT / Apache-2.0" src="assets/readme/badges/badge-license.svg" height="20">
 
@@ -24,7 +22,7 @@
 
 ---
 
-**Veyll for Visual Studio Code** (`veyll-lang.veyll`) is the official editor integration for the [Veyll](https://github.com/veyll-lang/veyll) temporal constraint-based programming language, [Veyll Trace](https://github.com/veyll-lang/trace) (`veyl-trace`) temporal debugger, and [Veyll Loom](https://github.com/veyll-lang/loom) (`loom`) package manager. It is compatible with **Visual Studio Code (`>= 1.90.0`)**, **Cursor**, **Windsurf**, **VSCodium**, and **Antigravity**.
+**Veyll for Visual Studio Code** (`veyll-lang.veyll`) is the official editor integration for the [Veyll](https://github.com/veyll-lang/veyll) temporal constraint-based programming language, [Veyll Trace](https://github.com/veyll-lang/trace) (`veyl-trace`) temporal debugger, and [Veyll Loom](https://github.com/veyll-lang/loom) (`loom`) package manager. It is compatible with **Visual Studio Code (`>= 1.91.0`)**, **Cursor**, **Windsurf**, **VSCodium**, and **Antigravity**.
 
 Conventional language extensions assume linear execution, mutable state, and purely syntactic package trees. **Veyll for VS Code** brings first-class temporal verification (`veyl lsp --stdio`), $O(1)$ backward DAP time-travel (`veyl-trace dap --stdio`), an interactive **1:2-slope (`63.43°`) Timeline DAG** Webview, and **constraint-aware Loom dependency & proof inspection** directly into your workspace—under a strict, zero-CDN, WCAG 2.1 AA accessible architecture.
 
@@ -143,19 +141,6 @@ npm run package # packages veyll-1.0.0.vsix
 Use `Shift+Alt+B` during an active debug session to step backward (`stepBack`) across immutable `(timeline_id, t)` snapshots.
 
 In compliance with **WCAG 2.1 AA**, every TreeView node, Webview status badge, CodeLens, and diagnostic pairs colour with geometric markers: `●` Verified / Preserving, `▲` Branched / Diamond / Strengthening / Warning, and `✕` Violated / Conflict / Breaking.
-
----
-
-## Visual Tour
-
-<div align="center">
-  <img alt="Veyll for VS Code — LSP Verification, Temporal Stepping & Timeline DAG" src="./assets/readme/demos/vscode-temporal-workflow.gif" width="100%">
-  <p><em>Verifying constraints in <code>.vyl</code>, stepping backward with <code>veyl-trace</code> DAP, and inspecting branching trajectories in the offline 1:2-slope Timeline DAG.</em></p>
-</div>
-
-| 1:2-Slope Timeline DAG Webview | Loom Proof & Dependency Inspector |
-| :---: | :---: |
-| <img alt="1:2-Slope Timeline DAG Webview" src="./assets/readme/screenshots/timeline-dag-webview.png" width="100%"> | <img alt="Loom Proof & Dependency Inspector" src="./assets/readme/screenshots/loom-proof-inspector.png" width="100%"> |
 
 ---
 
