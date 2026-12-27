@@ -1,0 +1,40 @@
+name: VSIX Preview
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  vsix-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run package
+
+      - name: Record Bundle & VSIX Sizes
+        run: |
+          echo "### Veyll VS Code Extension Bundle Metrics" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Artifact | Size (bytes) |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| :--- | ---: |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| \`dist/extension.js\` | $(wc -c < dist/extension.js) |" >> "$GITHUB_STEP_SUMMARY"
+          for f in *.vsix; do
+            echo "| \`$f\` | $(wc -c < "$f") |" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: veyll-vsix-preview
+          path: '*.vsix'
+          retention-days: 14
