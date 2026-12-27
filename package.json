@@ -235,6 +235,21 @@
         ]
       }
     ],
+    "customEditors": [
+      {
+        "viewType": "veyll.traceEditor",
+        "displayName": "Veyll Trace Timeline DAG",
+        "selector": [
+          {
+            "filenamePattern": "*.vyltrace"
+          },
+          {
+            "filenamePattern": "*.vyltrace.zst"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
     "viewsContainers": {
       "activitybar": [
         {
@@ -356,6 +371,21 @@
         "command": "veyll.trace.export",
         "title": "Veyll Trace: Export Trace...",
         "icon": "$(export)"
+      },
+      {
+        "command": "veyll.trace.whatIf",
+        "title": "Veyll Trace: Run What-If Counterfactual...",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "veyll.trace.diff",
+        "title": "Veyll Trace: Diff Traces or Timelines...",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "veyll.trace.buildIndex",
+        "title": "Veyll Trace: Build Checkpoint Index (.vyltrace.idx)",
+        "icon": "$(database)"
       },
       {
         "command": "veyll.loom.init",

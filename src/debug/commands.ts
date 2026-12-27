@@ -3,8 +3,10 @@ import * as vscode from 'vscode';
 import type { TimelineDagPanel } from '../views/timelineDag.js';
 import { runCli, type ToolchainDiscoveryResult } from '../toolchain.js';
 import {
+  buildDiffArgs,
   buildExplainArgs,
   buildExportArgs,
+  buildIndexArgs,
   isTraceFile,
   parseTraceVerifyJson,
   type TraceExportFormat,
@@ -338,6 +340,143 @@ export function registerTraceDebugCommands(
         content: res.stdout,
       });
       await vscode.window.showTextDocument(doc, vscode.ViewColumn.Beside);
+    }),
+
+    vscode.commands.registerCommand('veyll.trace.whatIf', async (uri?: vscode.Uri) => {
+      const tc = getToolchain();
+      if (!tc.veylTrace.path) {
+        void vscode.window.showWarningMessage(
+          '▲ `veyl-trace` is required for counterfactual what-if analysis.'
+        );
+        return;
+      }
+      const bundlePath = await resolveTraceBundle(uri);
+      if (!bundlePath) {
+        return;
+      }
+
+      const whatIf = await vscode.window.showInputBox({
+        prompt: 'Counterfactual mutation (<KEY>=<VALUE>@<TICK>)',
+        placeHolder: 'Balance=1500@0',
+        validateInput: (val) =>
+          /^[^=@\s]+=[^@\s]+@\d+$/.test(val.trim())
+            ? null
+            : 'Use format <KEY>=<VALUE>@<TICK> (e.g. Balance=1500@0)',
+      });
+      if (!whatIf?.trim()) {
+        return;
+      }
+
+      const constraint = await vscode.window.showInputBox({
+        prompt: 'Optional constraint expression to evaluate (leave empty to skip)',
+        placeHolder: 'Balance >= 0',
+      });
+
+      const res = await runCli(
+        tc.veylTrace.path,
+        buildExplainArgs(bundlePath, {
+          whatIf: whatIf.trim(),
+          constraint: constraint?.trim() || undefined,
+        })
+      );
+      traceOutput.clear();
+      traceOutput.appendLine(`What-If Counterfactual (${whatIf.trim()}) on ${bundlePath}:`);
+      traceOutput.appendLine(res.stdout || res.stderr);
+      traceOutput.show(true);
+    }),
+
+    vscode.commands.registerCommand('veyll.trace.diff', async (uri?: vscode.Uri) => {
+      const tc = getToolchain();
+      if (!tc.veylTrace.path) {
+        void vscode.window.showWarningMessage('▲ `veyl-trace` is required to diff traces.');
+        return;
+      }
+      const leftPath = await resolveTraceBundle(uri);
+      if (!leftPath) {
+        return;
+      }
+
+      const mode = await vscode.window.showQuickPick(
+        [
+          { label: 'Compare against another .vyltrace file', id: 'file' },
+          { label: 'Compare two timelines within this bundle', id: 'timelines' },
+        ],
+        { placeHolder: 'Select trace diff mode' }
+      );
+      if (!mode) {
+        return;
+      }
+
+      let args: string[];
+      if (mode.id === 'timelines') {
+        const pair = await vscode.window.showInputBox({
+          prompt: 'Enter two timeline IDs separated by comma',
+          value: '1,2',
+          validateInput: (val) =>
+            /^\d+\s*,\s*\d+$/.test(val.trim()) ? null : 'Enter two numbers like 1,2',
+        });
+        if (!pair) {
+          return;
+        }
+        const [a, b] = pair.split(',').map((s) => Number.parseInt(s.trim(), 10));
+        args = buildDiffArgs(leftPath, {
+          timelines: [a, b],
+          allTicks: true,
+          unified: true,
+        });
+      } else {
+        const picked = await vscode.window.showOpenDialog({
+          canSelectMany: false,
+          openLabel: 'Select Right .vyltrace Bundle',
+          filters: { 'Veyll Trace': ['vyltrace', 'zst'] },
+        });
+        if (!picked?.[0]) {
+          return;
+        }
+        args = buildDiffArgs(leftPath, {
+          rightFile: picked[0].fsPath,
+          allTicks: true,
+          unified: true,
+        });
+      }
+
+      const res = await runCli(tc.veylTrace.path, args);
+      const doc = await vscode.workspace.openTextDocument({
+        language: 'diff',
+        content: res.stdout || res.stderr || 'No differences found.',
+      });
+      await vscode.window.showTextDocument(doc, vscode.ViewColumn.Beside);
+    }),
+
+    vscode.commands.registerCommand('veyll.trace.buildIndex', async (uri?: vscode.Uri) => {
+      const tc = getToolchain();
+      if (!tc.veylTrace.path) {
+        void vscode.window.showWarningMessage(
+          '▲ `veyl-trace` is required to build checkpoint indexes.'
+        );
+        return;
+      }
+      const bundlePath = await resolveTraceBundle(uri);
+      if (!bundlePath) {
+        return;
+      }
+
+      const res = await runCli(tc.veylTrace.path, buildIndexArgs(bundlePath));
+      if (res.exitCode === 0) {
+        void vscode.window.showInformationMessage(
+          `● Built checkpoint index ${path.basename(bundlePath)}.idx for O(log T) seeking.`
+        );
+      } else {
+        traceOutput.clear();
+        traceOutput.appendLine(res.stdout || res.stderr);
+        void vscode.window
+          .showErrorMessage(`✕ Failed to build index for ${path.basename(bundlePath)}.`, 'Show Output')
+          .then((c) => {
+            if (c === 'Show Output') {
+              traceOutput.show(true);
+            }
+          });
+      }
     })
   );
 }

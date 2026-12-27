@@ -22,6 +22,7 @@ import {
 } from './debug/adapter.js';
 import { registerTraceDebugCommands } from './debug/commands.js';
 import { TimelineDagPanel } from './views/timelineDag.js';
+import { VeyllTraceEditorProvider } from './views/traceEditor.js';
 import { ProofInspectorPanel } from './views/proofInspector.js';
 import { getWorkspaceManifestDir, registerLoomCommands } from './loom/commands.js';
 import { VeyllCodeLensProvider } from './loom/codelens.js';
@@ -166,6 +167,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.debug.registerDebugAdapterTrackerFactory(
       'veyltrace',
       new VeyllDebugAdapterTrackerFactory(() => timelineDag)
+    ),
+    vscode.window.registerCustomEditorProvider(
+      VeyllTraceEditorProvider.viewType,
+      new VeyllTraceEditorProvider(context.extensionUri, getToolchain),
+      { webviewOptions: { retainContextWhenHidden: true } }
     )
   );
 
