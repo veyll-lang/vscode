@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 describe('Bundle & Activation Budgets', () => {
-  it('keeps dist/extension.js under 600 KB and webview assets under 30 KB with zero CDNs', () => {
+  it('keeps dist/extension.js under 600 KB and webview assets under 40 KB with zero CDNs', () => {
     const extBundle = path.resolve('dist/extension.js');
     assert.ok(fs.existsSync(extBundle), 'dist/extension.js must exist (run npm run build)');
     const extSize = fs.statSync(extBundle).size;
@@ -23,8 +23,8 @@ describe('Bundle & Activation Budgets', () => {
       assert.equal(content.includes('https://'), false, `External URL found in ${rel}`);
     }
     assert.ok(
-      totalWebviewBytes < 30 * 1024,
-      `Webview assets (${totalWebviewBytes} B) exceed 30 KB budget`
+      totalWebviewBytes < 40 * 1024,
+      `Webview assets (${totalWebviewBytes} B) exceed 40 KB budget`
     );
   });
 

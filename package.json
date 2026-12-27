@@ -2,7 +2,7 @@
   "name": "veyll",
   "displayName": "Veyll",
   "description": "Official Veyll language support, Veyll Trace temporal debugger, and Loom package manager integration for Visual Studio Code.",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "publisher": "veyll-lang",
   "license": "MIT OR Apache-2.0",
   "icon": "assets/icon.png",

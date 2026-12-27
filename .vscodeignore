@@ -11,6 +11,8 @@ eslint.config.mjs
 .gitignore
 .gitattributes
 .gitmessage
+.env
+.env.*
 .veyll-cache/
 .loom/
 assets/readme/

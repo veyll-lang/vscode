@@ -11,7 +11,11 @@ function copyWebviewCss() {
   fs.mkdirSync(webviewOutDir, { recursive: true });
   const cssSrc = path.resolve('src', 'views', 'webviewAssets', 'webview.css');
   if (fs.existsSync(cssSrc)) {
-    fs.copyFileSync(cssSrc, path.join(webviewOutDir, 'webview.css'));
+    const raw = fs.readFileSync(cssSrc, 'utf8');
+    const out = production
+      ? esbuild.transformSync(raw, { loader: 'css', minify: true }).code
+      : raw;
+    fs.writeFileSync(path.join(webviewOutDir, 'webview.css'), out, 'utf8');
   }
 }
 

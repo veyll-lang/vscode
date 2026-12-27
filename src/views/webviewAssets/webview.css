@@ -232,7 +232,345 @@ select.filter-input {
 
 body.vscode-high-contrast .card,
 body.vscode-high-contrast .dag-container,
+body.vscode-high-contrast .rail-item,
+body.vscode-high-contrast .scrubber-bar,
+body.vscode-high-contrast .tele-card,
+body.vscode-high-contrast .callout,
 body.vscode-high-contrast button,
 body.vscode-high-contrast .filter-input {
   border-color: var(--vscode-contrastBorder);
+}
+
+/* --- Veyll Trace Web UI Workbench --- */
+body.trace-body {
+  padding: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.trace-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  background: var(--vscode-sideBar-background);
+  border-bottom: 1px solid var(--vscode-panel-border);
+  flex-shrink: 0;
+}
+
+.brand-title {
+  letter-spacing: 0.02em;
+  font-size: 13px;
+}
+
+.tagline {
+  font-family: var(--vscode-editor-font-family);
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+  border-left: 1px solid var(--vscode-panel-border);
+  padding-left: 8px;
+}
+
+.telemetry-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(90px, 1fr));
+  border-bottom: 1px solid var(--vscode-panel-border);
+  background: var(--vscode-sideBar-background);
+  flex-shrink: 0;
+}
+
+.tele-card {
+  padding: 6px 12px;
+  border-right: 1px solid var(--vscode-panel-border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tele-card:last-child {
+  border-right: none;
+}
+
+.tele-label {
+  font-family: var(--vscode-editor-font-family);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--vscode-descriptionForeground);
+}
+
+.tele-val {
+  font-family: var(--vscode-editor-font-family);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 14px;
+  background: var(--vscode-editor-background);
+  border-bottom: 1px solid var(--vscode-panel-border);
+  flex-shrink: 0;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hint-text {
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
+
+button.active-tab,
+button.toggled-on {
+  border-color: var(--veyll-constraint-amber);
+  color: var(--veyll-constraint-amber);
+  background: var(--vscode-editor-background);
+}
+
+.workbench {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 205px minmax(0, 1fr) 310px;
+  overflow: hidden;
+}
+
+@media (max-width: 960px) {
+  body.trace-body {
+    height: auto;
+    overflow-y: auto;
+  }
+  .telemetry-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .workbench {
+    grid-template-columns: 1fr;
+    overflow: visible;
+  }
+  .inspector-pane {
+    border-left: none;
+    border-top: 1px solid var(--vscode-panel-border);
+  }
+}
+
+.rail-pane {
+  background: var(--vscode-sideBar-background);
+  border-right: 1px solid var(--vscode-panel-border);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.rail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--vscode-panel-border);
+  background: var(--vscode-editor-background);
+  color: var(--vscode-foreground);
+  text-align: left;
+  width: 100%;
+  border-radius: 3px;
+}
+
+.rail-item.active {
+  border-color: var(--veyll-constraint-amber);
+  box-shadow: inset 3px 0 0 var(--veyll-constraint-amber);
+}
+
+.rail-item.pruned {
+  border-left: 3px solid var(--veyll-error-active);
+}
+
+.rail-item.converged {
+  border-left: 3px solid var(--veyll-cyan);
+}
+
+.rail-head {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.rail-sub {
+  font-family: var(--vscode-editor-font-family);
+  font-size: 10px;
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.center-pane {
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.inspector-pane {
+  padding: 10px 12px;
+  border-left: 1px solid var(--vscode-panel-border);
+  background: var(--vscode-sideBar-background);
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.panel-title {
+  margin: 0;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--vscode-descriptionForeground);
+}
+
+.scrubber-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--vscode-sideBar-background);
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 4px;
+}
+
+.scrubber-bar input[type="range"] {
+  flex: 1;
+  min-width: 90px;
+  accent-color: var(--veyll-constraint-amber);
+}
+
+.tab-view {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.dag-toolbar {
+  align-items: center;
+}
+
+.dag-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 6px 10px;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 11px;
+  border-top: 1px solid var(--vscode-panel-border);
+  background: var(--vscode-sideBar-background);
+}
+
+.heatmap-wrap {
+  overflow: auto;
+  border: 1px solid var(--vscode-panel-border);
+  background: var(--vscode-sideBar-background);
+  padding: 8px;
+}
+
+.hm-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 11px;
+}
+
+.hm-label {
+  width: 72px;
+  flex-shrink: 0;
+  color: var(--vscode-descriptionForeground);
+}
+
+.hm-cell {
+  min-width: 38px;
+  padding: 3px 6px;
+  border: 1px solid var(--vscode-panel-border);
+  text-align: center;
+  cursor: pointer;
+  background: var(--vscode-editor-background);
+}
+
+.hm-cell.hm-hot {
+  border-color: var(--veyll-constraint-amber);
+  color: var(--veyll-constraint-amber);
+  font-weight: 600;
+}
+
+.hm-cell.active {
+  outline: 2px solid var(--veyll-cyan);
+}
+
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.kpi-card {
+  padding: 6px 10px;
+  border: 1px solid var(--vscode-panel-border);
+  background: var(--vscode-sideBar-background);
+}
+
+.kpi-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--vscode-descriptionForeground);
+}
+
+.kpi-val {
+  font-family: var(--vscode-editor-font-family);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.callout {
+  padding: 8px 10px;
+  border: 1px solid var(--vscode-panel-border);
+  background: var(--vscode-sideBar-background);
+  font-family: var(--vscode-editor-font-family);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.diff-table-wrap {
+  overflow: auto;
+  border: 1px solid var(--vscode-panel-border);
+}
+
+.hidden {
+  display: none !important;
 }

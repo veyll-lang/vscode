@@ -37,7 +37,7 @@ Conventional language extensions assume linear execution, mutable state, and pur
 | **1:2-Slope Timeline DAG & Custom Editor** | `veyll.traceEditor` + offline `TimelineDagPanel` | Read-only viewer for `.vyltrace` / `.vyltrace.zst` bundles synced with active DAP sessions, with `63.43°` DAG geometry, zoom, status filters, keyboard navigation, state deltas, and BLAKE3 roots. |
 | **Loom Package & Supply-Chain Explorer** | Multi-root TreeViews + CodeLens + `ProofInspectorPanel` | Inspect `knot` / `strand` / `weave` packages, detect diamond dependencies (`▲`), run `compat` / `verify` / `audit` / `sbom` / `tlog`, and inspect `META/proofs.json` receipts. |
 | **Native Testing, Benchmarks & Audits** | `VeyllTestController` (`veyl test`) + `veyl bench` / `audit` / `doc` | Discover and run `test` blocks natively in the VS Code Test Explorer, benchmark solver passes, audit WCAG 2.1 AA & determinism invariants, and preview generated Markdown docs. |
-| **Offline-First & Accessible UI** | Strict `default-src 'none'` CSP + High-Contrast tokens | Zero external CDN fetches, bundled local webview assets (`< 30 KB`), lazy activation, and WCAG 2.1 AA geometric markers (`●` / `▲` / `✕`) paired with colour everywhere. |
+| **Offline-First & Accessible UI** | Strict `default-src 'none'` CSP + High-Contrast tokens | Zero external CDN fetches, bundled local webview assets (`< 40 KB`), lazy activation, and WCAG 2.1 AA geometric markers (`●` / `▲` / `✕`) paired with colour everywhere. |
 
 <div align="center">
   <br>
@@ -223,7 +223,7 @@ vscode/
 
 ## Offline-First, Security, Accessibility & Troubleshooting
 
-- **Strict Offline CSP:** Every Webview (`TimelineDagPanel`, `VeyllTraceEditorProvider`, `ProofInspectorPanel`) enforces `default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-...'` with zero external CDN requests and `< 30 KB` local webview assets.
+- **Strict Offline CSP:** Every Webview (`TimelineDagPanel`, `VeyllTraceEditorProvider`, `ProofInspectorPanel`) enforces `default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-...'` with zero external CDN requests and `< 40 KB` local webview assets.
 - **Performance & Bundle Budgets:** Enforces lazy `activationEvents` (never `*`) and keeps the production `dist/extension.js` bundle under `600 KB`.
 - **Toolchain Not Found:** Run `Veyll: Run Toolchain Doctor` from the Command Palette or Status Bar quick menu, or set `veyll.toolchain.veylPath`, `veyll.toolchain.veyltracePath`, and `veyll.toolchain.loomPath` explicitly.
 - **LSP Stopped After Repeated Crashes:** Inspect the **Veyll Language Server** output channel, resolve the underlying toolchain error, and run `Veyll: Restart Language Server`.

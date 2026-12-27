@@ -38,9 +38,22 @@ export class VeyllTraceEditorProvider
     webviewPanel.webview.html = buildTimelineDagHtml(this.extensionUri, webviewPanel.webview);
 
     webviewPanel.webview.onDidReceiveMessage(
-      async (msg: { type?: string; timelineId?: number; tick?: number; hash?: string }) => {
-        await handleTimelineWebviewMessage(msg, (filePath) =>
-          inspectAndPostTrace(webviewPanel.webview, this.getToolchain, filePath)
+      async (msg: {
+        type?: string;
+        timelineId?: number;
+        tick?: number;
+        hash?: string;
+        whatIf?: string;
+        constraint?: string;
+      }) => {
+        await handleTimelineWebviewMessage(
+          msg,
+          (filePath) => inspectAndPostTrace(webviewPanel.webview, this.getToolchain, filePath),
+          {
+            webview: webviewPanel.webview,
+            getToolchain: this.getToolchain,
+            getTracePath: () => document.uri.fsPath,
+          }
         );
       }
     );

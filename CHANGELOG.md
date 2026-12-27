@@ -4,6 +4,16 @@ All notable changes to **Veyll for Visual Studio Code** (`veyll-lang.veyll`) are
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.4] - 2026-12-27
+
+### Added
+- Upgraded the Trace Webview (`TimelineDagPanel` and `VeyllTraceEditorProvider`) to match the official **Veyll Trace Web UI** with a 5-card telemetry strip, filterable Timelines rail, tick scrubber with play/pause, and 4 switchable tabs (`[1] Graph`, `[2] Mutations`, `[3] Diff`, `[4] Explain`) using zero-`innerHTML` safe DOM construction.
+- Wired `◈ Trace` (`veyll.trace.openTimelineDag`) on `.vyl` files to automatically record an execution trace via `veyl run --save-trace` and open it in the Trace Inspector.
+
+### Changed
+- Enabled production CSS minification for `webview.css` in `esbuild.config.mjs` and adjusted the webview asset budget to `40 KB`.
+- Removed unused `assets/icon-256.png` and excluded `.env` files in `.vscodeignore`.
+
 ## [1.0.3] - 2026-12-27
 
 ### Fixed

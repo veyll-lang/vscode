@@ -1,3 +1,5 @@
+import * as crypto from 'node:crypto';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { TimelineDagPanel } from '../views/timelineDag.js';
@@ -201,15 +203,51 @@ export function registerTraceDebugCommands(
 
     vscode.commands.registerCommand('veyll.trace.openTimelineDag', async (uri?: vscode.Uri) => {
       const panel = getTimelinePanel();
-      panel.show();
-
       const targetUri = uri ?? vscode.window.activeTextEditor?.document.uri;
-      if (targetUri && targetUri.fsPath.endsWith('.vyltrace')) {
+
+      if (targetUri && isTraceFile(targetUri.fsPath)) {
+        panel.show();
         await panel.loadTraceFile(targetUri.fsPath);
         return;
       }
 
-      const traceFiles = await vscode.workspace.findFiles('**/*.vyltrace', '**/node_modules/**', 5);
+      if (targetUri && targetUri.scheme === 'file' && targetUri.fsPath.endsWith('.vyl')) {
+        const tc = getToolchain();
+        if (tc.veyl.path) {
+          const veylBin = tc.veyl.path;
+          const hash = crypto.createHash('sha1').update(targetUri.fsPath).digest('hex').slice(0, 8);
+          const outPath = path.join(os.tmpdir(), `veyll-trace-${hash}.vyltrace`);
+          const res = await vscode.window.withProgress(
+            {
+              location: vscode.ProgressLocation.Notification,
+              title: 'Veyll Trace: Recording execution trace…',
+              cancellable: false,
+            },
+            () => runCli(veylBin, ['run', '--save-trace', outPath, targetUri.fsPath])
+          );
+          if (res.exitCode === 0) {
+            panel.show();
+            await panel.loadTraceFile(outPath);
+            return;
+          }
+          traceOutput.clear();
+          traceOutput.appendLine(res.stdout || res.stderr);
+          void vscode.window
+            .showWarningMessage('▲ Could not record .vyltrace from .vyl file.', 'Show Output')
+            .then((c) => {
+              if (c === 'Show Output') {
+                traceOutput.show(true);
+              }
+            });
+        }
+      }
+
+      panel.show();
+      const traceFiles = await vscode.workspace.findFiles(
+        '**/*.{vyltrace,vyltrace.zst}',
+        '**/node_modules/**',
+        5
+      );
       if (traceFiles.length > 0) {
         await panel.loadTraceFile(traceFiles[0].fsPath);
       }
