@@ -1,0 +1,34 @@
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+    authors:
+      - dependabot[bot]
+  categories:
+    - title: Features
+      labels:
+        - feat
+        - enhancement
+    - title: Bug Fixes
+      labels:
+        - fix
+        - bug
+    - title: Language, Grammars & Schemas
+      labels:
+        - area:grammar
+        - area:lsp
+    - title: Temporal Debugger & Webviews
+      labels:
+        - area:dap
+        - area:webview
+    - title: Loom & Package Management
+      labels:
+        - area:loom
+    - title: Maintenance & CI
+      labels:
+        - area:ci
+        - area:docs
+        - dependencies
+    - title: Other Changes
+      labels:
+        - "*"

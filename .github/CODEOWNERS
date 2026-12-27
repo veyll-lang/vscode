@@ -1,0 +1,7 @@
+# Default owners for veyll-lang/vscode
+* @veyll-lang/maintainers
+
+# Extension manifest, schemas, and release automation
+/package.json @veyll-lang/maintainers
+/schemas/ @veyll-lang/maintainers
+/.github/ @veyll-lang/maintainers

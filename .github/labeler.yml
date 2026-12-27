@@ -1,0 +1,53 @@
+area:grammar:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "syntaxes/**"
+          - "snippets/**"
+          - "schemas/**"
+          - "*configuration.json"
+
+area:lsp:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/lsp/**"
+          - "src/language/**"
+          - "src/toolchain.ts"
+          - "src/tasks/**"
+
+area:dap:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/debug/**"
+
+area:loom:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/loom/**"
+
+area:webview:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/views/**"
+
+area:tests:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/testing/**"
+          - "test/**"
+
+area:assets:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "assets/**"
+
+area:docs:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "*.md"
+
+area:ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/**"
+          - "esbuild.config.mjs"
+          - "eslint.config.mjs"
