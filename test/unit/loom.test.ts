@@ -3,7 +3,11 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {
+  buildAuditArgs,
+  buildSbomArgs,
   extractConstraintsFromSource,
+  parseLoomAuditJson,
+  parseLoomCompatJson,
   parseLoomTreeJson,
   parseLoomVerifyJson,
   parseVeylTomlMetadata,
@@ -166,9 +170,48 @@ describe('Loom Parsers & CLI Integration', () => {
       const verified = parseLoomVerifyJson(verifyRes.stdout);
       assert.ok(verified);
       assert.equal(verified.verified, true);
+
+      const auditRes = await runCli(
+        tc.loom.path,
+        buildAuditArgs(tmpDir, true),
+        tmpDir,
+        15_000
+      );
+      assert.equal(auditRes.exitCode, 0, auditRes.stderr);
+
+      const sbomRes = await runCli(
+        tc.loom.path,
+        buildSbomArgs(tmpDir, 'cyclonedx'),
+        tmpDir,
+        15_000
+      );
+      assert.equal(sbomRes.exitCode, 0, sbomRes.stderr);
+      assert.ok(sbomRes.stdout.includes('CycloneDX') || sbomRes.stdout.includes('bomFormat'));
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  it('parses workspace members, audit findings, and compat verdicts', () => {
+    const wsToml = '[workspace]\nmembers = ["crates/knot", "crates/weave"]\n';
+    const meta = parseVeylTomlMetadata(wsToml);
+    assert.deepEqual(meta.workspaceMembers, ['crates/knot', 'crates/weave']);
+
+    const audit = parseLoomAuditJson(
+      JSON.stringify({
+        advisories: [{ package: 'old_knot', severity: 'high', title: 'Unsound bound', id: 'VY-001' }],
+      })
+    );
+    assert.ok(audit);
+    assert.equal(audit.clean, false);
+    assert.equal(audit.findings[0].advisoryId, 'VY-001');
+
+    const preserving = parseLoomCompatJson(JSON.stringify({ compatibility: 'preserving' }));
+    const strengthening = parseLoomCompatJson(JSON.stringify({ compatibility: 'strengthening' }));
+    const breaking = parseLoomCompatJson(JSON.stringify({ compatibility: 'breaking' }));
+    assert.equal(preserving?.marker, '●');
+    assert.equal(strengthening?.marker, '▲');
+    assert.equal(breaking?.marker, '✕');
   });
 
   it('handles scoped packages, inline TOML tables, trailing comments, and ANSI JSON', () => {
