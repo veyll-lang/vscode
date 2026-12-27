@@ -273,6 +273,11 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "veyll.lsp.stop",
+        "title": "Veyll: Stop Language Server",
+        "icon": "$(debug-stop)"
+      },
+      {
         "command": "veyll.lsp.showOutput",
         "title": "Veyll: Show Language Server Output",
         "icon": "$(output)"
@@ -281,6 +286,21 @@
         "command": "veyll.checkVerify",
         "title": "Veyll: Check & Verify Proofs",
         "icon": "$(verified)"
+      },
+      {
+        "command": "veyll.emitSmt2",
+        "title": "Veyll: Emit SMT-LIB2 Verification Script",
+        "icon": "$(file-code)"
+      },
+      {
+        "command": "veyll.explainDiagnostic",
+        "title": "Veyll: Explain Diagnostic Code...",
+        "icon": "$(question)"
+      },
+      {
+        "command": "veyll.doctor",
+        "title": "Veyll: Run Toolchain Doctor",
+        "icon": "$(pulse)"
       },
       {
         "command": "veyll.runFile",
@@ -448,6 +468,10 @@
               "run",
               "check",
               "test",
+              "fmt",
+              "build",
+              "bench",
+              "doctor",
               "lock",
               "install",
               "verify",
@@ -553,6 +577,32 @@
           ],
           "default": "timeline",
           "description": "Default presentation mode when opening or replaying `.vyltrace` bundles."
+        },
+        "veyll.check.smtBackend": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "z3",
+            "cvc5",
+            "builtin"
+          ],
+          "default": "auto",
+          "description": "SMT solver backend used by `veyl check --verify`."
+        },
+        "veyll.check.theory": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "bv64",
+            "nra"
+          ],
+          "default": "standard",
+          "description": "SMT-LIB2 encoding theory used by `veyl check`."
+        },
+        "veyll.check.cegar": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable Counterexample-Guided Abstraction Refinement (CEGAR) during `veyl check --verify`."
         }
       }
     }

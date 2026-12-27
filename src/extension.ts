@@ -1,10 +1,12 @@
 import * as vscode from 'vscode';
 import {
   discoverToolchain,
+  runLoomDoctor,
+  runVeylDoctor,
   type ToolchainDiscoveryResult,
 } from './toolchain.js';
-import { VeyllLspManager } from './lsp/client.js';
-import { VeyllTaskProvider } from './tasks/provider.js';
+import { VeyllDiagnosticCodeActionProvider, VeyllLspManager } from './lsp/client.js';
+import { VeyllDocumentFormattingProvider, VeyllTaskProvider } from './tasks/provider.js';
 import {
   VeyllDebugAdapterDescriptorFactory,
   VeyllDebugConfigurationProvider,
@@ -12,7 +14,7 @@ import {
 import { registerTraceDebugCommands } from './debug/commands.js';
 import { TimelineDagPanel } from './views/timelineDag.js';
 import { ProofInspectorPanel } from './views/proofInspector.js';
-import { registerLoomCommands } from './loom/commands.js';
+import { getWorkspaceManifestDir, registerLoomCommands } from './loom/commands.js';
 import { VeyllCodeLensProvider } from './loom/codelens.js';
 import {
   ExportedConstraintsProvider,
@@ -35,16 +37,37 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   let toolchain: ToolchainDiscoveryResult = await discoverToolchain(readToolchainConfig());
   const getToolchain = () => toolchain;
 
+  // LSP Manager
+  lspManager = new VeyllLspManager(getToolchain);
+  context.subscriptions.push(lspManager);
+
   // Status bar item
   const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   statusBar.command = 'veyll.statusMenu';
   const updateStatusBar = () => {
+    const lspState = lspManager?.getState() ?? 'stopped';
     if (toolchain.veyl.available && toolchain.loom.available) {
       const vVer = toolchain.veyl.version ?? 'ok';
       const lVer = toolchain.loom.version ?? 'ok';
-      statusBar.text = `● Veyll ${vVer} · Loom ${lVer}`;
-      statusBar.tooltip = `veyl: ${toolchain.veyl.path}\nveyl-trace: ${toolchain.veylTrace.path ?? 'missing'}\nloom: ${toolchain.loom.path}`;
-      statusBar.backgroundColor = undefined;
+      const lspSuffix =
+        lspState === 'running'
+          ? 'LSP'
+          : lspState === 'starting'
+            ? 'LSP…'
+            : lspState === 'error'
+              ? 'LSP error'
+              : 'LSP off';
+      const marker = lspState === 'error' ? '✕' : lspState === 'running' ? '●' : '▲';
+      statusBar.text = `${marker} Veyll ${vVer} · Loom ${lVer} · ${lspSuffix}`;
+      statusBar.tooltip = [
+        `veyl: ${toolchain.veyl.path} (${toolchain.veyl.source ?? 'path'})`,
+        `veylc: ${toolchain.veylc.path ?? 'missing'}`,
+        `veyl-trace: ${toolchain.veylTrace.path ?? 'missing'}`,
+        `loom: ${toolchain.loom.path} (${toolchain.loom.source ?? 'path'})`,
+        `LSP state: ${lspState}`,
+      ].join('\n');
+      statusBar.backgroundColor =
+        lspState === 'error' ? new vscode.ThemeColor('statusBarItem.errorBackground') : undefined;
     } else {
       statusBar.text = '▲ Veyll Toolchain';
       statusBar.tooltip = 'One or more Veyll toolchain binaries are missing. Click for options.';
@@ -53,11 +76,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   };
   updateStatusBar();
   statusBar.show();
-  context.subscriptions.push(statusBar);
-
-  // LSP Manager
-  lspManager = new VeyllLspManager(getToolchain);
-  context.subscriptions.push(lspManager);
+  context.subscriptions.push(
+    statusBar,
+    lspManager.onDidChangeState(() => updateStatusBar())
+  );
 
   // Webview panels
   const timelineDag = new TimelineDagPanel(context.extensionUri, getToolchain);
@@ -76,13 +98,25 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     codeLensProvider.refresh();
   };
 
+  const doctorChannel = vscode.window.createOutputChannel('Veyll Toolchain Doctor');
+
   context.subscriptions.push(
+    doctorChannel,
     vscode.window.registerTreeDataProvider('veyll.workspacePackages', packagesProvider),
     vscode.window.registerTreeDataProvider('veyll.exportedConstraints', constraintsProvider),
     vscode.window.registerTreeDataProvider('veyll.toolchainStatus', toolchainProvider),
     vscode.languages.registerCodeLensProvider(
       [{ language: 'veyll' }, { pattern: '**/veyl.toml' }],
       codeLensProvider
+    ),
+    vscode.languages.registerCodeActionsProvider(
+      { language: 'veyll' },
+      new VeyllDiagnosticCodeActionProvider(),
+      { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }
+    ),
+    vscode.languages.registerDocumentFormattingEditProvider(
+      { language: 'veyll' },
+      new VeyllDocumentFormattingProvider(getToolchain)
     ),
     vscode.tasks.registerTaskProvider(
       VeyllTaskProvider.taskType,
@@ -106,11 +140,53 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       await lspManager?.restart();
       refreshAllViews();
     }),
+    vscode.commands.registerCommand('veyll.lsp.stop', async () => {
+      await lspManager?.stop();
+      updateStatusBar();
+    }),
     vscode.commands.registerCommand('veyll.lsp.showOutput', () => {
       lspManager?.showOutput();
     }),
     vscode.commands.registerCommand('veyll.checkVerify', async (uri?: vscode.Uri) => {
       await lspManager?.checkAndVerifyFile(uri);
+    }),
+    vscode.commands.registerCommand('veyll.emitSmt2', async (uri?: vscode.Uri) => {
+      await lspManager?.emitSmt2(uri);
+    }),
+    vscode.commands.registerCommand('veyll.explainDiagnostic', async (code?: string) => {
+      await lspManager?.explainDiagnostic(code);
+    }),
+    vscode.commands.registerCommand('veyll.doctor', async () => {
+      toolchain = await discoverToolchain(readToolchainConfig());
+      updateStatusBar();
+      doctorChannel.clear();
+      doctorChannel.appendLine('=== Veyll Toolchain Doctor ===');
+      if (toolchain.veyl.path) {
+        const vReport = await runVeylDoctor(toolchain.veyl.path);
+        if (vReport) {
+          for (const c of vReport.checks) {
+            const mark = c.status === 'ok' ? '●' : c.status === 'warning' ? '▲' : '✕';
+            doctorChannel.appendLine(`  ${mark} ${c.name} (${c.version ?? c.status}) ${c.path ?? ''}`);
+          }
+        }
+      } else {
+        doctorChannel.appendLine('  ✕ veyl binary not found');
+      }
+      doctorChannel.appendLine('');
+      doctorChannel.appendLine('=== Loom Package Manager Doctor ===');
+      if (toolchain.loom.path) {
+        const lReport = await runLoomDoctor(toolchain.loom.path, getWorkspaceManifestDir());
+        if (lReport) {
+          for (const c of lReport.checks) {
+            const mark = c.status === 'ok' ? '●' : '✕';
+            doctorChannel.appendLine(`  ${mark} ${c.name} (${c.version ?? c.status}) ${c.path ?? ''}`);
+          }
+        }
+      } else {
+        doctorChannel.appendLine('  ✕ loom binary not found');
+      }
+      doctorChannel.show(true);
+      refreshAllViews();
     }),
     vscode.commands.registerCommand('veyll.views.refresh', async () => {
       toolchain = await discoverToolchain(readToolchainConfig());
@@ -120,10 +196,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand('veyll.statusMenu', async () => {
       const picked = await vscode.window.showQuickPick(
         [
-          { label: '$(pulse) Run Loom Doctor', command: 'veyll.loom.doctor' },
+          { label: '$(pulse) Run Toolchain Doctor', command: 'veyll.doctor' },
           { label: '$(refresh) Restart Language Server', command: 'veyll.lsp.restart' },
+          { label: '$(debug-stop) Stop Language Server', command: 'veyll.lsp.stop' },
+          { label: '$(verified) Check & Verify Proofs', command: 'veyll.checkVerify' },
+          { label: '$(question) Explain Diagnostic Code...', command: 'veyll.explainDiagnostic' },
+          { label: '$(file-code) Emit SMT-LIB2 Script', command: 'veyll.emitSmt2' },
           { label: '$(type-hierarchy-sub) Open 1:2-Slope Timeline DAG', command: 'veyll.trace.openTimelineDag' },
-          { label: '$(verified-filled) Verify Proofs & Tlog', command: 'veyll.loom.verify' },
           { label: '$(shield) Open Proof & Dependency Inspector', command: 'veyll.loom.openProofInspector' },
         ],
         { placeHolder: 'Veyll & Loom Quick Actions' }

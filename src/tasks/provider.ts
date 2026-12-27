@@ -1,5 +1,8 @@
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
-import type { ToolchainDiscoveryResult } from '../toolchain.js';
+import { runCli, type ToolchainDiscoveryResult } from '../toolchain.js';
 export {
   parseVeyllDiagnostics,
   VEYLL_DIAGNOSTIC_LINE1,
@@ -7,7 +10,18 @@ export {
   type ParsedVeyllDiagnostic,
 } from './diagnostics.js';
 
-export type VeyllTaskCommand = 'run' | 'check' | 'test' | 'lock' | 'install' | 'verify' | 'pack';
+export type VeyllTaskCommand =
+  | 'run'
+  | 'check'
+  | 'test'
+  | 'fmt'
+  | 'build'
+  | 'bench'
+  | 'doctor'
+  | 'lock'
+  | 'install'
+  | 'verify'
+  | 'pack';
 
 export interface VeyllTaskDefinition extends vscode.TaskDefinition {
   type: 'veyll';
@@ -22,8 +36,8 @@ export class VeyllTaskProvider implements vscode.TaskProvider {
   constructor(private readonly getToolchain: () => ToolchainDiscoveryResult) {}
 
   provideTasks(): vscode.Task[] {
-    const folder = vscode.workspace.workspaceFolders?.[0];
-    if (!folder) {
+    const folders = vscode.workspace.workspaceFolders;
+    if (!folders || folders.length === 0) {
       return [];
     }
 
@@ -39,6 +53,23 @@ export class VeyllTaskProvider implements vscode.TaskProvider {
         label: 'veyl: Run All Tests',
         group: vscode.TaskGroup.Test,
       },
+      {
+        def: { type: 'veyll', command: 'fmt', file: '.', args: ['--check'] },
+        label: 'veyl: Check Formatting',
+      },
+      {
+        def: { type: 'veyll', command: 'build', file: '${file}' },
+        label: 'veyl: Build Active File',
+        group: vscode.TaskGroup.Build,
+      },
+      {
+        def: { type: 'veyll', command: 'bench', file: '${file}' },
+        label: 'veyl: Benchmark Active File',
+      },
+      {
+        def: { type: 'veyll', command: 'doctor' },
+        label: 'veyl: Run Toolchain Doctor',
+      },
       { def: { type: 'veyll', command: 'lock' }, label: 'loom: Lock Dependencies' },
       { def: { type: 'veyll', command: 'install' }, label: 'loom: Install Dependencies' },
       {
@@ -49,13 +80,17 @@ export class VeyllTaskProvider implements vscode.TaskProvider {
       { def: { type: 'veyll', command: 'pack', args: ['--with-proofs'] }, label: 'loom: Pack .vylpkg' },
     ];
 
-    return defs.map(({ def, label, group }) => {
-      const task = this.buildTask(def, label, folder);
-      if (group) {
-        task.group = group;
+    const tasks: vscode.Task[] = [];
+    for (const folder of folders) {
+      for (const { def, label, group } of defs) {
+        const task = this.buildTask(def, label, folder);
+        if (group) {
+          task.group = group;
+        }
+        tasks.push(task);
       }
-      return task;
-    });
+    }
+    return tasks;
   }
 
   resolveTask(task: vscode.Task): vscode.Task | undefined {
@@ -84,7 +119,45 @@ export class VeyllTaskProvider implements vscode.TaskProvider {
       args.push(def.file);
     }
 
-    const execution = new vscode.ProcessExecution(bin, args);
+    const cwd =
+      typeof scope === 'object' && 'uri' in scope ? scope.uri.fsPath : undefined;
+    const execution = new vscode.ProcessExecution(bin, args, cwd ? { cwd } : undefined);
     return new vscode.Task(def, scope, label, 'veyll', execution, ['$veyll']);
+  }
+}
+
+export class VeyllDocumentFormattingProvider implements vscode.DocumentFormattingEditProvider {
+  constructor(private readonly getToolchain: () => ToolchainDiscoveryResult) {}
+
+  async provideDocumentFormattingEdits(
+    document: vscode.TextDocument,
+    _options: vscode.FormattingOptions,
+    token: vscode.CancellationToken
+  ): Promise<vscode.TextEdit[]> {
+    const tc = this.getToolchain();
+    if (!tc.veyl.path || token.isCancellationRequested) {
+      return [];
+    }
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'veyll-fmt-'));
+    const tmpFile = path.join(tmpDir, 'format.vyl');
+    try {
+      fs.writeFileSync(tmpFile, document.getText(), 'utf8');
+      const res = await runCli(tc.veyl.path, ['fmt', tmpFile], tmpDir, 10_000);
+      if (res.exitCode !== 0 || token.isCancellationRequested) {
+        return [];
+      }
+      const formatted = fs.readFileSync(tmpFile, 'utf8');
+      if (formatted === document.getText()) {
+        return [];
+      }
+      const fullRange = new vscode.Range(
+        document.positionAt(0),
+        document.positionAt(document.getText().length)
+      );
+      return [vscode.TextEdit.replace(fullRange, formatted)];
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   }
 }
