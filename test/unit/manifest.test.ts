@@ -62,6 +62,15 @@ describe('Extension Manifest (package.json)', () => {
       'veyll.emitSmt2',
       'veyll.explainDiagnostic',
       'veyll.doctor',
+      'veyll.loom.init',
+      'veyll.loom.add',
+      'veyll.loom.remove',
+      'veyll.loom.update',
+      'veyll.loom.why',
+      'veyll.loom.search',
+      'veyll.loom.lock',
+      'veyll.loom.install',
+      'veyll.loom.verify',
     ]) {
       assert.ok(commandIds.includes(cmd), `Missing command ${cmd}`);
     }
