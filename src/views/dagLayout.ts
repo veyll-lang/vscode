@@ -20,6 +20,7 @@ export interface DagLayoutEdge {
   y1: number;
   x2: number;
   y2: number;
+  isFork?: boolean;
 }
 
 export interface DagLayoutOptions {
@@ -93,6 +94,28 @@ export function computeDagLayout(
         x2: tlNodes[i].cx,
         y2: tlNodes[i].cy,
       });
+    }
+  }
+
+  if (timelines.length > 1) {
+    const primary = nodes.filter((n) => n.timelineId === timelines[0]).sort((a, b) => a.tick - b.tick);
+    for (let i = 1; i < timelines.length; i++) {
+      const branchNodes = nodes
+        .filter((n) => n.timelineId === timelines[i])
+        .sort((a, b) => a.tick - b.tick);
+      if (branchNodes.length > 0 && primary.length > 0) {
+        const target = branchNodes[0];
+        const parent =
+          primary.find((n) => n.tick === Math.max(0, target.tick - 1)) ?? primary[0];
+        edges.push({
+          timelineId: timelines[i],
+          x1: parent.cx,
+          y1: parent.cy,
+          x2: target.cx,
+          y2: target.cy,
+          isFork: true,
+        });
+      }
     }
   }
 

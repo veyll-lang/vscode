@@ -106,9 +106,15 @@ function render(data: TracePayload): void {
   }
 
   for (const edge of layout.edges) {
-    parts.push(
-      `<line x1="${edge.x1}" y1="${edge.y1}" x2="${edge.x2}" y2="${edge.y2}" stroke="#5B6BF8" stroke-width="2.2"/>`
-    );
+    if (edge.isFork) {
+      parts.push(
+        `<line x1="${edge.x1}" y1="${edge.y1}" x2="${edge.x2}" y2="${edge.y2}" stroke="#2CC7D0" stroke-width="1.8" stroke-dasharray="4 3"/>`
+      );
+    } else {
+      parts.push(
+        `<line x1="${edge.x1}" y1="${edge.y1}" x2="${edge.x2}" y2="${edge.y2}" stroke="#5B6BF8" stroke-width="2.2"/>`
+      );
+    }
   }
 
   for (const node of layout.nodes) {

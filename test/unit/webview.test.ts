@@ -24,8 +24,11 @@ describe('Webview CSP & 1:2-Slope DAG Geometry', () => {
     ]);
 
     assert.equal(layout.slopeDegrees, 63.43);
-    assert.equal(layout.edges.length, 2);
-    for (const edge of layout.edges) {
+    const primaryEdges = layout.edges.filter((e) => !e.isFork);
+    const forkEdges = layout.edges.filter((e) => e.isFork);
+    assert.equal(primaryEdges.length, 2);
+    assert.equal(forkEdges.length, 1);
+    for (const edge of primaryEdges) {
       const dx = edge.x2 - edge.x1;
       const dy = edge.y2 - edge.y1;
       assert.equal(dy / dx, 2);

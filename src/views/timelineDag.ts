@@ -109,18 +109,22 @@ export class TimelineDagPanel {
       values: Record<string, unknown>;
     }> = [];
 
+    const prunedSet = new Set(parsed.pruned);
+    const convergedSet = new Set(parsed.converged);
+
     for (const tl of parsed.timelines) {
+      const tlStatus =
+        tl.status === 'Pruned' || prunedSet.has(tl.id)
+          ? 'Pruned'
+          : tl.status === 'Converged' || convergedSet.has(tl.id)
+            ? 'Converged'
+            : 'Active';
       for (let t = 0; t <= tl.maxTick; t++) {
         const isSnapshotTick = t === parsed.snapshotTick;
         nodes.push({
           timelineId: tl.id,
           tick: t,
-          status:
-            tl.status === 'Pruned'
-              ? 'Pruned'
-              : tl.status === 'Converged'
-                ? 'Converged'
-                : 'Active',
+          status: tlStatus,
           hash:
             (isSnapshotTick ? parsed.snapshotHash : tl.finalHash) ??
             '0x0000000000000000000000000000000000000000000000000000000000000000',
