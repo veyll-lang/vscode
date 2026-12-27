@@ -11,6 +11,10 @@ eslint.config.mjs
 .gitignore
 .gitattributes
 .gitmessage
+.veyll-cache/
+.loom/
+*.vyltrace
+*.vyltrace.idx
 ROADMAP.md
 PATCHES.md
 **/*.map
