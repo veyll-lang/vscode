@@ -33,6 +33,10 @@ export class ProofInspectorPanel {
           localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'dist', 'webview')],
         }
       );
+      this.panel.iconPath = {
+        light: vscode.Uri.joinPath(this.extensionUri, 'assets', 'activity-bar', 'loom-sidebar.svg'),
+        dark: vscode.Uri.joinPath(this.extensionUri, 'assets', 'activity-bar', 'loom-sidebar.svg'),
+      };
       this.panel.onDidDispose(() => {
         this.panel = undefined;
       });

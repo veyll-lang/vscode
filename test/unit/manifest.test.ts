@@ -22,7 +22,7 @@ describe('Extension Manifest (package.json)', () => {
     for (const container of pkg.contributes.viewsContainers.activitybar) {
       assert.ok(fs.existsSync(path.resolve(container.icon)), `Missing ${container.icon}`);
     }
-    for (const view of pkg.contributes.views.veyll) {
+    for (const view of Object.values(pkg.contributes.views as Record<string, Array<{ icon: string }>>).flat()) {
       assert.ok(fs.existsSync(path.resolve(view.icon)), `Missing ${view.icon}`);
     }
 

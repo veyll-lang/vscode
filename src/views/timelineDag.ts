@@ -194,6 +194,10 @@ export class TimelineDagPanel {
         localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'dist', 'webview')],
       }
     );
+    this.panel.iconPath = {
+      light: vscode.Uri.joinPath(this.extensionUri, 'assets', 'activity-bar', 'trace-sidebar.svg'),
+      dark: vscode.Uri.joinPath(this.extensionUri, 'assets', 'activity-bar', 'trace-sidebar.svg'),
+    };
 
     this.panel.onDidDispose(() => {
       this.panel = undefined;
