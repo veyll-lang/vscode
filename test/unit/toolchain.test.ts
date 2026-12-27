@@ -2,6 +2,7 @@ import * as assert from 'node:assert/strict';
 import * as path from 'node:path';
 import {
   buildCheckVerifyArgs,
+  buildLspArgs,
   candidateSearchDirs,
   discoverToolchain,
   parseDoctorReport,
@@ -180,5 +181,10 @@ describe('Toolchain & Diagnostics Helpers', () => {
     assert.equal(parsed.checks.length, 2);
     assert.equal(parsed.checks[0].status, 'ok');
     assert.equal(parsed.checks[1].status, 'error');
+  });
+
+  it('builds LSP args without duplicating --stdio', () => {
+    assert.deepEqual(buildLspArgs([]), ['lsp']);
+    assert.deepEqual(buildLspArgs(['--stdio', '--log-level=debug']), ['lsp', '--log-level=debug']);
   });
 });

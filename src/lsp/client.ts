@@ -8,6 +8,7 @@ import {
 } from 'vscode-languageclient/node';
 import {
   buildCheckVerifyArgs,
+  buildLspArgs,
   runCli,
   type SmtBackend,
   type SmtTheory,
@@ -84,7 +85,7 @@ export class VeyllLspManager implements vscode.Disposable {
     const extraArgs = config.get<string[]>('lsp.extraArgs', []);
     const serverOptions: ServerOptions = {
       command: tc.veyl.path,
-      args: ['lsp', '--stdio', ...extraArgs],
+      args: buildLspArgs(extraArgs),
       transport: TransportKind.stdio,
     };
 

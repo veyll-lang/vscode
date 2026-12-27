@@ -337,3 +337,7 @@ export async function runVeylDoctor(veylPath: string): Promise<VeylDoctorReport 
   const res = await runCli(veylPath, ['doctor', '--json'], undefined, 10_000);
   return parseVeylDoctorReport(res.stdout || res.stderr);
 }
+
+export function buildLspArgs(extraArgs: string[] = []): string[] {
+  return ['lsp', ...extraArgs.filter((arg) => arg !== '--stdio')];
+}
