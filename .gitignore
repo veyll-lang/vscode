@@ -9,3 +9,5 @@ dist-test/
 *.vyltrace.idx
 .DS_Store
 Thumbs.db
+.env
+.env.*
