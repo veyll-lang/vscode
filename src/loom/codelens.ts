@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { extractConstraintsFromSource } from './parser.js';
 
 export class VeyllCodeLensProvider implements vscode.CodeLensProvider {
   private readonly onDidChangeEmitter = new vscode.EventEmitter<void>();
@@ -20,29 +21,56 @@ export class VeyllCodeLensProvider implements vscode.CodeLensProvider {
 
     if (document.fileName.endsWith('veyl.toml')) {
       const pkgLine = this.findLine(document, /^\s*\[package\]/);
-      const range = new vscode.Range(pkgLine, 0, pkgLine, 0);
+      const pkgRange = new vscode.Range(pkgLine, 0, pkgLine, 0);
       lenses.push(
-        new vscode.CodeLens(range, {
+        new vscode.CodeLens(pkgRange, {
           title: 'Lock',
           command: 'veyll.loom.lock',
           tooltip: 'Run loom lock',
         }),
-        new vscode.CodeLens(range, {
+        new vscode.CodeLens(pkgRange, {
           title: '● Verify Proofs',
           command: 'veyll.loom.verify',
           tooltip: 'Run loom verify --proofs --tlog',
         }),
-        new vscode.CodeLens(range, {
+        new vscode.CodeLens(pkgRange, {
           title: 'Dependency Tree',
           command: 'veyll.loom.tree',
           tooltip: 'Run loom tree --constraints',
         }),
-        new vscode.CodeLens(range, {
+        new vscode.CodeLens(pkgRange, {
+          title: '◈ Proof Inspector',
+          command: 'veyll.loom.openProofInspector',
+          tooltip: 'Open Loom Proof & Dependency Inspector',
+        }),
+        new vscode.CodeLens(pkgRange, {
           title: 'Publish (Dry Run)',
           command: 'veyll.loom.publishDryRun',
           tooltip: 'Run loom publish --dry-run',
         })
       );
+
+      const depsLine = this.findLine(document, /^\s*\[dependencies\]/, -1);
+      if (depsLine >= 0) {
+        const depsRange = new vscode.Range(depsLine, 0, depsLine, 0);
+        lenses.push(
+          new vscode.CodeLens(depsRange, {
+            title: '+ Add Dependency',
+            command: 'veyll.loom.add',
+            tooltip: 'Add a dependency via loom add',
+          }),
+          new vscode.CodeLens(depsRange, {
+            title: 'Install',
+            command: 'veyll.loom.install',
+            tooltip: 'Materialize locked dependencies via loom install',
+          }),
+          new vscode.CodeLens(depsRange, {
+            title: 'Update',
+            command: 'veyll.loom.update',
+            tooltip: 'Update dependencies via loom update',
+          })
+        );
+      }
       return lenses;
     }
 
@@ -74,17 +102,35 @@ export class VeyllCodeLensProvider implements vscode.CodeLensProvider {
           tooltip: 'Open 1:2-Slope Timeline DAG',
         })
       );
+
+      for (const c of extractConstraintsFromSource(text)) {
+        const cRange = new vscode.Range(c.line, 0, c.line, 0);
+        lenses.push(
+          new vscode.CodeLens(cRange, {
+            title: '● Verify',
+            command: 'veyll.checkVerify',
+            arguments: [document.uri],
+            tooltip: `Verify ${c.name} with veyl check --verify`,
+          }),
+          new vscode.CodeLens(cRange, {
+            title: '? Why',
+            command: 'veyll.loom.why',
+            arguments: [c.name],
+            tooltip: `Trace ${c.name} in veyll.lock via loom why --constraint ${c.name}`,
+          })
+        );
+      }
     }
 
     return lenses;
   }
 
-  private findLine(doc: vscode.TextDocument, regex: RegExp): number {
+  private findLine(doc: vscode.TextDocument, regex: RegExp, fallback = 0): number {
     for (let i = 0; i < doc.lineCount; i++) {
       if (regex.test(doc.lineAt(i).text)) {
         return i;
       }
     }
-    return 0;
+    return fallback;
   }
 }

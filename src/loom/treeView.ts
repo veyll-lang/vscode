@@ -7,8 +7,16 @@ import {
   type ToolchainDiscoveryResult,
 } from '../toolchain.js';
 import { getWorkspaceManifestDir } from './commands.js';
+import {
+  extractConstraintsFromSource,
+  parseLoomTreeJson,
+  parseVeylTomlMetadata,
+} from './parser.js';
 
 export class VeyllTreeItem extends vscode.TreeItem {
+  public pkgBaseName?: string;
+  public constraintName?: string;
+
   constructor(
     label: string,
     collapsibleState: vscode.TreeItemCollapsibleState,
@@ -16,20 +24,6 @@ export class VeyllTreeItem extends vscode.TreeItem {
   ) {
     super(label, collapsibleState);
   }
-}
-
-interface LoomTreeJson {
-  root_package?: string;
-  root_checksum?: string;
-  packages?: Record<
-    string,
-    {
-      version?: string;
-      class?: string;
-      checksum?: string;
-      dependencies?: string[];
-    }
-  >;
 }
 
 export class WorkspacePackagesProvider implements vscode.TreeDataProvider<VeyllTreeItem> {
@@ -63,52 +57,76 @@ export class WorkspacePackagesProvider implements vscode.TreeDataProvider<VeyllT
 
     const tc = this.getToolchain();
     if (tc.loom.path) {
-      const res = await runCli(tc.loom.path, ['--manifest-dir', dir, 'tree', '--format', 'json'], dir, 10_000);
+      const res = await runCli(
+        tc.loom.path,
+        ['--manifest-dir', dir, 'tree', '--format', 'json'],
+        dir,
+        10_000
+      );
       if (res.exitCode === 0 && res.stdout.trim()) {
-        try {
-          const tree = JSON.parse(res.stdout) as LoomTreeJson;
-          const pkgEntries = Object.entries(tree.packages ?? {});
-          const depItems = pkgEntries.map(([name, info]) => {
-            const cls = info.class ?? 'weave';
+        const tree = parseLoomTreeJson(res.stdout);
+        if (tree) {
+          const depItems = tree.packages.map((pkg) => {
+            const marker = pkg.isDiamond ? '▲' : '●';
             const item = new VeyllTreeItem(
-              `● ${name}@${info.version ?? '?'}`,
+              `${marker} ${pkg.name}@${pkg.version}`,
               vscode.TreeItemCollapsibleState.None
             );
-            item.description = `[${cls}]`;
-            item.tooltip = `Checksum: ${info.checksum ?? 'unverified'}`;
+            item.contextValue = 'loomDependency';
+            item.pkgBaseName = pkg.baseName;
+            item.description = `[${pkg.pkgClass}]${pkg.isDiamond ? ' · diamond' : ''}`;
+            item.tooltip = `BLAKE3: ${pkg.checksum ?? 'unverified'}\nDeps: ${pkg.dependencies.length}`;
             return item;
           });
 
+          const rootMarker = tree.diamonds.length > 0 ? '▲' : '●';
           const root = new VeyllTreeItem(
-            `● ${tree.root_package ?? 'root'}`,
+            `${rootMarker} ${tree.rootPackage}`,
             depItems.length > 0
               ? vscode.TreeItemCollapsibleState.Expanded
               : vscode.TreeItemCollapsibleState.None,
             depItems
           );
-          root.description = depItems.length === 0 ? '0 dependencies' : `${depItems.length} deps`;
-          root.tooltip = `Root BLAKE3: ${tree.root_checksum ?? 'n/a'}`;
+          root.description =
+            depItems.length === 0
+              ? '0 dependencies'
+              : `${depItems.length} deps${tree.diamonds.length > 0 ? ` (${tree.diamonds.length} diamond)` : ''}`;
+          root.tooltip = `Root BLAKE3: ${tree.rootChecksum ?? 'n/a'}`;
           root.command = {
             command: 'vscode.open',
             title: 'Open veyl.toml',
             arguments: [vscode.Uri.file(manifestPath)],
           };
           return [root];
-        } catch {
-          // Fall back to manifest parsing below
         }
       }
     }
 
-    const raw = fs.readFileSync(manifestPath, 'utf8');
-    const nameMatch = raw.match(/^\s*name\s*=\s*"([^"]+)"/m);
-    const verMatch = raw.match(/^\s*version\s*=\s*"([^"]+)"/m);
-    const clsMatch = raw.match(/^\s*class\s*=\s*"([^"]+)"/m);
+    const meta = parseVeylTomlMetadata(fs.readFileSync(manifestPath, 'utf8'));
+    const depItems = meta.dependencies.map((d) => {
+      const item = new VeyllTreeItem(`● ${d.name}`, vscode.TreeItemCollapsibleState.None);
+      item.description = d.spec;
+      item.contextValue = 'loomDependency';
+      item.pkgBaseName = d.name;
+      item.command = {
+        command: 'vscode.open',
+        title: 'Open veyl.toml',
+        arguments: [
+          vscode.Uri.file(manifestPath),
+          { selection: new vscode.Range(d.line, 0, d.line, d.name.length) },
+        ],
+      };
+      return item;
+    });
+
     const root = new VeyllTreeItem(
-      `● ${nameMatch?.[1] ?? 'package'}@${verMatch?.[1] ?? '0.1.0'}`,
-      vscode.TreeItemCollapsibleState.None
+      `● ${meta.name ?? 'package'}@${meta.version ?? '0.1.0'}`,
+      depItems.length > 0
+        ? vscode.TreeItemCollapsibleState.Expanded
+        : vscode.TreeItemCollapsibleState.None,
+      depItems
     );
-    root.description = `[${clsMatch?.[1] ?? 'weave'}]`;
+    root.description = `[${meta.pkgClass ?? 'weave'}]`;
     root.command = {
       command: 'vscode.open',
       title: 'Open veyl.toml',
@@ -135,8 +153,8 @@ export class ExportedConstraintsProvider implements vscode.TreeDataProvider<Veyl
       return element.children;
     }
 
-    const files = await vscode.workspace.findFiles('**/*.vyl', '**/node_modules/**', 50);
     const items: VeyllTreeItem[] = [];
+    const files = await vscode.workspace.findFiles('**/*.vyl', '**/node_modules/**', 50);
 
     for (const uri of files) {
       let text = '';
@@ -146,29 +164,58 @@ export class ExportedConstraintsProvider implements vscode.TreeDataProvider<Veyl
         continue;
       }
 
-      const lines = text.split(/\r?\n/);
-      for (let i = 0; i < lines.length; i++) {
-        const m = lines[i].match(/^\s*(?:(pub)\s+)?(constraint|invariant)\s+([A-Za-z_][A-Za-z0-9_]*)/);
-        if (!m) {
-          continue;
-        }
-        const isPub = Boolean(m[1]);
-        const kind = m[2];
-        const name = m[3];
+      for (const c of extractConstraintsFromSource(text)) {
         const item = new VeyllTreeItem(
-          `${isPub ? '●' : '▲'} ${name}`,
+          `${c.isPub ? '●' : '▲'} ${c.name}`,
           vscode.TreeItemCollapsibleState.None
         );
-        item.description = `${kind}${isPub ? ' (pub)' : ''} · ${vscode.workspace.asRelativePath(uri)}:${i + 1}`;
+        item.constraintName = c.name;
+        item.description = `${c.kind}${c.isPub ? ' (pub)' : ''} · ${vscode.workspace.asRelativePath(uri)}:${c.line + 1}`;
         item.command = {
           command: 'vscode.open',
           title: 'Go to Constraint',
           arguments: [
             uri,
-            { selection: new vscode.Range(i, 0, i, lines[i].length) },
+            { selection: new vscode.Range(c.line, 0, c.line, c.lineLength) },
           ],
         };
         items.push(item);
+      }
+    }
+
+    const dir = getWorkspaceManifestDir();
+    if (dir) {
+      const tomlPath = path.join(dir, 'veyl.toml');
+      if (fs.existsSync(tomlPath)) {
+        const meta = parseVeylTomlMetadata(fs.readFileSync(tomlPath, 'utf8'));
+        for (const c of meta.constraints) {
+          const item = new VeyllTreeItem(`● ${c.name}`, vscode.TreeItemCollapsibleState.None);
+          item.constraintName = c.name;
+          item.description = `manifest [constraints] · ${c.expr}`;
+          item.command = {
+            command: 'vscode.open',
+            title: 'Go to Constraint in veyl.toml',
+            arguments: [
+              vscode.Uri.file(tomlPath),
+              { selection: new vscode.Range(c.line, 0, c.line, c.name.length) },
+            ],
+          };
+          items.push(item);
+        }
+        for (const c of meta.requiredConstraints) {
+          const item = new VeyllTreeItem(`▲ ${c.name}`, vscode.TreeItemCollapsibleState.None);
+          item.constraintName = c.name;
+          item.description = `required · ${c.expr}`;
+          item.command = {
+            command: 'vscode.open',
+            title: 'Go to Required Constraint in veyl.toml',
+            arguments: [
+              vscode.Uri.file(tomlPath),
+              { selection: new vscode.Range(c.line, 0, c.line, c.name.length) },
+            ],
+          };
+          items.push(item);
+        }
       }
     }
 
@@ -215,7 +262,7 @@ export class ToolchainStatusProvider implements vscode.TreeDataProvider<VeyllTre
       }
     }
 
-    return [tc.veyl, tc.veylTrace, tc.loom].map((tool) => {
+    return [tc.veyl, tc.veylc, tc.veylTrace, tc.loom].map((tool) => {
       const item = new VeyllTreeItem(
         `${tool.available ? '●' : '▲'} ${tool.name}`,
         vscode.TreeItemCollapsibleState.None
