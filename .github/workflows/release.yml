@@ -20,13 +20,21 @@ jobs:
           cache: npm
 
       - run: npm ci
-      - run: npm test
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run test:unit
       - run: npm run package
 
-      - name: Upload VSIX to GitHub Release
+      - name: Generate SHA-256 Checksums
+        run: sha256sum *.vsix > SHA256SUMS.txt
+
+      - name: Upload VSIX & Checksums to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: '*.vsix'
+          files: |
+            *.vsix
+            SHA256SUMS.txt
 
       - name: Publish to VS Code Marketplace
         if: ${{ env.VSCE_PAT != '' }}
