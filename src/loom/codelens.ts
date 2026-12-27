@@ -105,13 +105,17 @@ export class VeyllCodeLensProvider implements vscode.CodeLensProvider {
 
       for (const c of extractConstraintsFromSource(text)) {
         const cRange = new vscode.Range(c.line, 0, c.line, 0);
+        if (c.line !== line) {
+          lenses.push(
+            new vscode.CodeLens(cRange, {
+              title: '● Verify',
+              command: 'veyll.checkVerify',
+              arguments: [document.uri],
+              tooltip: `Verify ${c.name} with veyl check --verify`,
+            })
+          );
+        }
         lenses.push(
-          new vscode.CodeLens(cRange, {
-            title: '● Verify',
-            command: 'veyll.checkVerify',
-            arguments: [document.uri],
-            tooltip: `Verify ${c.name} with veyl check --verify`,
-          }),
           new vscode.CodeLens(cRange, {
             title: '? Why',
             command: 'veyll.loom.why',

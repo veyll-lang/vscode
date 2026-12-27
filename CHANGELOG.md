@@ -7,5 +7,5 @@
 - Integrated `veyl lsp --stdio` Language Server with state tracking, restart-loop protection, `veyl check --verify` SMT options (`smtBackend`, `theory`, `cegar`), `emitSmt2`, and `explainDiagnostic` Quick Fixes.
 - Added `veylc` discovery, `veyl doctor --json` + `loom doctor --json` diagnostics, multi-root `veyll` TaskProvider (`run`, `check`, `test`, `fmt`, `build`, `bench`, `doctor`, `lock`, `install`, `verify`, `pack`), and `veyl fmt` document formatting.
 - Integrated `veyl-trace dap --stdio` temporal debugger, reverse-step/jump/branch commands, and offline 1:2-slope Timeline DAG Webview.
-- Integrated `loom` package manager Sidebar views, CodeLens, CLI commands, and offline Proof & Dependency Inspector Webview.
-- Hardened ANSI diagnostic/version sanitization, `veyl.toml`/`veyl.lock` validation, and VSIX packaging hygiene.
+- Integrated `loom` package manager Sidebar views (with diamond dependency indicators and context actions), CodeLens (`veyl.toml` & `.vyl` constraints), CLI commands (`init`, `add`, `remove`, `update`, `why`, `search`, `lock`, `install`, `check`, `compat`, `verify`, `publish --dry-run`), and offline Proof & Dependency Inspector Webview.
+- Hardened ANSI diagnostic/version sanitization, scoped `@org/pkg` & inline-table manifest parsing, `veyl.toml`/`veyl.lock` validation, debounced workspace watchers, and VSIX packaging hygiene.
