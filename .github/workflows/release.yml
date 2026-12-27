@@ -133,6 +133,9 @@ jobs:
     needs: [validate-release, package-release]
     if: ${{ needs.validate-release.outputs.dry_run == 'false' }}
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -142,14 +145,14 @@ jobs:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         shell: bash
         run: |
-          if [ -z "$VSCE_PAT" ]; then
-            echo "VSCE_PAT not configured; skipping VS Code Marketplace publish."
-            exit 0
+          AUTH_FLAG="--oidc"
+          if [ -n "$VSCE_PAT" ]; then
+            AUTH_FLAG=""
           fi
           if [ "${{ needs.validate-release.outputs.is_prerelease }}" = "true" ]; then
-            npx @vscode/vsce publish --pre-release --packagePath *.vsix
+            npx @vscode/vsce publish $AUTH_FLAG --pre-release --packagePath *.vsix
           else
-            npx @vscode/vsce publish --packagePath *.vsix
+            npx @vscode/vsce publish $AUTH_FLAG --packagePath *.vsix
           fi
 
   publish-open-vsx:
