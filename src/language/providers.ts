@@ -209,6 +209,10 @@ export class VeyllEnhancedCodeActionProvider implements vscode.CodeActionProvide
       }
     }
 
+    if (range.start.line < 0 || range.start.line >= document.lineCount) {
+      return actions;
+    }
+
     const line = document.lineAt(range.start.line);
     if (/^\s*constraint\s+/.test(line.text)) {
       const exportFix = new vscode.CodeAction(

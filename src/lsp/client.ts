@@ -21,41 +21,6 @@ import {
 
 export type LspState = 'stopped' | 'starting' | 'running' | 'error';
 
-export class VeyllDiagnosticCodeActionProvider implements vscode.CodeActionProvider {
-  provideCodeActions(
-    _document: vscode.TextDocument,
-    _range: vscode.Range | vscode.Selection,
-    context: vscode.CodeActionContext
-  ): vscode.CodeAction[] {
-    const actions: vscode.CodeAction[] = [];
-    for (const diag of context.diagnostics) {
-      const code =
-        typeof diag.code === 'string'
-          ? diag.code
-          : typeof diag.code === 'number'
-            ? String(diag.code)
-            : typeof diag.code === 'object' && diag.code !== null
-              ? String(diag.code.value)
-              : undefined;
-      if (!code || !/^[A-Z]\d{3,}$/.test(code)) {
-        continue;
-      }
-      const action = new vscode.CodeAction(
-        `Explain Veyll diagnostic ${code}`,
-        vscode.CodeActionKind.QuickFix
-      );
-      action.command = {
-        command: 'veyll.explainDiagnostic',
-        title: `Explain Veyll diagnostic ${code}`,
-        arguments: [code],
-      };
-      action.diagnostics = [diag];
-      actions.push(action);
-    }
-    return actions;
-  }
-}
-
 export class VeyllLspManager implements vscode.Disposable {
   private client: LanguageClient | undefined;
   private state: LspState = 'stopped';
