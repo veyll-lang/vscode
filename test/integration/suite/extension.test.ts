@@ -15,6 +15,11 @@ suite('Veyll Extension Integration', () => {
       'veyll.trace.openTimelineDag',
       'veyll.loom.verify',
       'veyll.loom.openProofInspector',
+      'veyll.bench',
+      'veyll.audit',
+      'veyll.docPreview',
+      'veyll.trace.whatIf',
+      'veyll.trace.diff',
     ]) {
       assert.ok(commands.includes(expected), `Missing command: ${expected}`);
     }
