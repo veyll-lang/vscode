@@ -2,6 +2,11 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import {
+  parseLoomTreeJson,
+  parseLoomVerifyJson,
+  parseVeylTomlMetadata,
+} from '../loom/parser.js';
 import { runCli, type ToolchainDiscoveryResult } from '../toolchain.js';
 
 export class ProofInspectorPanel {
@@ -55,17 +60,15 @@ export class ProofInspectorPanel {
 
     const tomlPath = path.join(this.lastDir, 'veyl.toml');
     if (fs.existsSync(tomlPath)) {
-      const raw = fs.readFileSync(tomlPath, 'utf8');
-      packageName = raw.match(/^\s*name\s*=\s*"([^"]+)"/m)?.[1] ?? packageName;
-      packageVersion = raw.match(/^\s*version\s*=\s*"([^"]+)"/m)?.[1] ?? packageVersion;
-      packageClass = raw.match(/^\s*class\s*=\s*"([^"]+)"/m)?.[1] ?? packageClass;
-
-      const constraintSection = raw.split(/^\s*\[constraints\]\s*$/m)[1]?.split(/^\s*\[/m)[0] ?? '';
-      for (const line of constraintSection.split(/\r?\n/)) {
-        const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*"([^"]+)"/);
-        if (m) {
-          exportedConstraints.push({ name: m[1], expr: m[2] });
-        }
+      const meta = parseVeylTomlMetadata(fs.readFileSync(tomlPath, 'utf8'));
+      packageName = meta.name ?? packageName;
+      packageVersion = meta.version ?? packageVersion;
+      packageClass = meta.pkgClass ?? packageClass;
+      for (const c of meta.constraints) {
+        exportedConstraints.push({ name: c.name, expr: c.expr });
+      }
+      for (const c of meta.requiredConstraints) {
+        exportedConstraints.push({ name: `▲ ${c.name} (required)`, expr: c.expr });
       }
     }
 
@@ -76,34 +79,39 @@ export class ProofInspectorPanel {
     const tc = this.getToolchain();
     if (tc.loom.path && fs.existsSync(tomlPath)) {
       const [verifyRes, treeRes] = await Promise.all([
-        runCli(tc.loom.path, ['--manifest-dir', this.lastDir, 'verify', '--proofs', '--json'], this.lastDir, 20_000),
-        runCli(tc.loom.path, ['--manifest-dir', this.lastDir, 'tree', '--format', 'json'], this.lastDir, 10_000),
+        runCli(
+          tc.loom.path,
+          ['--manifest-dir', this.lastDir, 'verify', '--proofs', '--json'],
+          this.lastDir,
+          20_000
+        ),
+        runCli(
+          tc.loom.path,
+          ['--manifest-dir', this.lastDir, 'tree', '--format', 'json'],
+          this.lastDir,
+          10_000
+        ),
       ]);
 
-      try {
-        const v = JSON.parse(verifyRes.stdout) as { root_checksum?: string; status?: string };
-        rootChecksum = v.root_checksum ?? '';
-        verifyStatus = v.status ?? (verifyRes.exitCode === 0 ? 'verified' : 'failed');
-      } catch {
-        // Ignore parse error
+      const verified = parseLoomVerifyJson(verifyRes.stdout);
+      if (verified) {
+        rootChecksum = verified.rootChecksum ?? '';
+        verifyStatus = verified.status;
+      } else {
+        verifyStatus = verifyRes.exitCode === 0 ? 'verified' : 'failed';
       }
 
-      try {
-        const t = JSON.parse(treeRes.stdout) as {
-          root_checksum?: string;
-          packages?: Record<string, { version?: string; class?: string; checksum?: string }>;
-        };
-        rootChecksum = rootChecksum || t.root_checksum || '';
-        for (const [name, info] of Object.entries(t.packages ?? {})) {
+      const tree = parseLoomTreeJson(treeRes.stdout);
+      if (tree) {
+        rootChecksum = rootChecksum || tree.rootChecksum || '';
+        for (const pkg of tree.packages) {
           packages.push({
-            name,
-            version: info.version ?? '?',
-            class: info.class ?? 'weave',
-            checksum: info.checksum ?? '',
+            name: pkg.isDiamond ? `▲ ${pkg.name}` : pkg.name,
+            version: pkg.version,
+            class: pkg.pkgClass,
+            checksum: pkg.checksum ?? '',
           });
         }
-      } catch {
-        // Ignore parse error
       }
     }
 
