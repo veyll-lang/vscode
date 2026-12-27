@@ -212,39 +212,39 @@ export class ExportedConstraintsProvider implements vscode.TreeDataProvider<Veyl
       }
     }
 
-    const dir = getWorkspaceManifestDir();
-    if (dir) {
-      const tomlPath = path.join(dir, 'veyl.toml');
-      if (fs.existsSync(tomlPath)) {
-        const meta = parseVeylTomlMetadata(fs.readFileSync(tomlPath, 'utf8'));
-        for (const c of meta.constraints) {
-          const item = new VeyllTreeItem(`● ${c.name}`, vscode.TreeItemCollapsibleState.None);
-          item.constraintName = c.name;
-          item.description = `manifest [constraints] · ${c.expr}`;
-          item.command = {
-            command: 'vscode.open',
-            title: 'Go to Constraint in veyl.toml',
-            arguments: [
-              vscode.Uri.file(tomlPath),
-              { selection: new vscode.Range(c.line, 0, c.line, c.name.length) },
-            ],
-          };
-          items.push(item);
-        }
-        for (const c of meta.requiredConstraints) {
-          const item = new VeyllTreeItem(`▲ ${c.name}`, vscode.TreeItemCollapsibleState.None);
-          item.constraintName = c.name;
-          item.description = `required · ${c.expr}`;
-          item.command = {
-            command: 'vscode.open',
-            title: 'Go to Required Constraint in veyl.toml',
-            arguments: [
-              vscode.Uri.file(tomlPath),
-              { selection: new vscode.Range(c.line, 0, c.line, c.name.length) },
-            ],
-          };
-          items.push(item);
-        }
+    for (const folder of vscode.workspace.workspaceFolders ?? []) {
+      const tomlPath = path.join(folder.uri.fsPath, 'veyl.toml');
+      if (!fs.existsSync(tomlPath)) {
+        continue;
+      }
+      const meta = parseVeylTomlMetadata(fs.readFileSync(tomlPath, 'utf8'));
+      for (const c of meta.constraints) {
+        const item = new VeyllTreeItem(`● ${c.name}`, vscode.TreeItemCollapsibleState.None);
+        item.constraintName = c.name;
+        item.description = `${folder.name} [constraints] · ${c.expr}`;
+        item.command = {
+          command: 'vscode.open',
+          title: 'Go to Constraint in veyl.toml',
+          arguments: [
+            vscode.Uri.file(tomlPath),
+            { selection: new vscode.Range(c.line, 0, c.line, c.name.length) },
+          ],
+        };
+        items.push(item);
+      }
+      for (const c of meta.requiredConstraints) {
+        const item = new VeyllTreeItem(`▲ ${c.name}`, vscode.TreeItemCollapsibleState.None);
+        item.constraintName = c.name;
+        item.description = `${folder.name} required · ${c.expr}`;
+        item.command = {
+          command: 'vscode.open',
+          title: 'Go to Required Constraint in veyl.toml',
+          arguments: [
+            vscode.Uri.file(tomlPath),
+            { selection: new vscode.Range(c.line, 0, c.line, c.name.length) },
+          ],
+        };
+        items.push(item);
       }
     }
 

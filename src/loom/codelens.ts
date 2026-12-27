@@ -71,6 +71,33 @@ export class VeyllCodeLensProvider implements vscode.CodeLensProvider {
           })
         );
       }
+
+      const wsLine = this.findLine(document, /^\s*\[workspace\]/, -1);
+      if (wsLine >= 0) {
+        const wsRange = new vscode.Range(wsLine, 0, wsLine, 0);
+        lenses.push(
+          new vscode.CodeLens(wsRange, {
+            title: 'Lock Workspace',
+            command: 'veyll.loom.lockWorkspace',
+            tooltip: 'Run loom lock --workspace',
+          }),
+          new vscode.CodeLens(wsRange, {
+            title: '● Verify Workspace',
+            command: 'veyll.loom.verifyWorkspace',
+            tooltip: 'Run loom verify --workspace --proofs --tlog',
+          }),
+          new vscode.CodeLens(wsRange, {
+            title: 'Audit',
+            command: 'veyll.loom.audit',
+            tooltip: 'Run loom audit',
+          }),
+          new vscode.CodeLens(wsRange, {
+            title: 'Export SBOM',
+            command: 'veyll.loom.sbom',
+            tooltip: 'Generate CycloneDX or SPDX SBOM',
+          })
+        );
+      }
       return lenses;
     }
 
