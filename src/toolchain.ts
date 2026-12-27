@@ -6,21 +6,28 @@ import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
 
+export type ToolSource = 'setting' | 'veyll_home' | 'path';
+export type SmtBackend = 'auto' | 'z3' | 'cvc5' | 'builtin';
+export type SmtTheory = 'standard' | 'bv64' | 'nra';
+
 export interface ToolchainConfig {
   veylPath?: string;
+  veylcPath?: string;
   veyltracePath?: string;
   loomPath?: string;
 }
 
 export interface DiscoveredTool {
-  name: 'veyl' | 'veyl-trace' | 'loom';
+  name: 'veyl' | 'veylc' | 'veyl-trace' | 'loom';
   path: string | undefined;
   version: string | undefined;
   available: boolean;
+  source?: ToolSource;
 }
 
 export interface ToolchainDiscoveryResult {
   veyl: DiscoveredTool;
+  veylc: DiscoveredTool;
   veylTrace: DiscoveredTool;
   loom: DiscoveredTool;
 }
@@ -36,6 +43,20 @@ export interface DoctorReport {
   checks: DoctorCheckItem[];
   healthy: boolean;
   loom_version?: string;
+}
+
+export interface VeylDoctorReport {
+  checks: DoctorCheckItem[];
+  healthy: boolean;
+  veyl_version?: string;
+}
+
+export interface CheckVerifyOptions {
+  verify?: boolean;
+  smtBackend?: SmtBackend;
+  theory?: SmtTheory;
+  cegar?: boolean;
+  emitSmt2?: boolean;
 }
 
 export interface ExecResult {
@@ -74,28 +95,39 @@ export function candidateSearchDirs(
   return result;
 }
 
-export function findExecutable(
+export function findExecutableWithSource(
   names: string[],
   configuredPath?: string,
   searchDirs: string[] = candidateSearchDirs(),
-  platform: NodeJS.Platform = process.platform
-): string | undefined {
+  platform: NodeJS.Platform = process.platform,
+  homeDir = os.homedir()
+): { path: string; source: ToolSource } | undefined {
   const trimmed = configuredPath?.trim();
   if (trimmed) {
     if (fs.existsSync(trimmed)) {
-      return trimmed;
+      return { path: trimmed, source: 'setting' };
     }
     return undefined;
   }
 
+  const veyllHomeDirs = new Set(
+    [
+      path.join(homeDir, '.veyll', 'bin'),
+      path.join(homeDir, '.veyl', 'bin'),
+      path.join(homeDir, '.loom', 'bin'),
+    ].map((d) => (platform === 'win32' ? d.toLowerCase() : d))
+  );
+
   const exts = platform === 'win32' ? ['.exe', '.cmd', '.bat', ''] : [''];
   for (const dir of searchDirs) {
+    const normDir = platform === 'win32' ? dir.toLowerCase() : dir;
+    const source: ToolSource = veyllHomeDirs.has(normDir) ? 'veyll_home' : 'path';
     for (const name of names) {
       for (const ext of exts) {
         const candidate = path.join(dir, name.endsWith(ext) ? name : `${name}${ext}`);
         try {
           if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-            return candidate;
+            return { path: candidate, source };
           }
         } catch {
           // Ignore unreadable entries
@@ -104,6 +136,15 @@ export function findExecutable(
     }
   }
   return undefined;
+}
+
+export function findExecutable(
+  names: string[],
+  configuredPath?: string,
+  searchDirs: string[] = candidateSearchDirs(),
+  platform: NodeJS.Platform = process.platform
+): string | undefined {
+  return findExecutableWithSource(names, configuredPath, searchDirs, platform)?.path;
 }
 
 export function parseVersionString(raw: string): string | undefined {
@@ -130,6 +171,67 @@ export function parseDoctorReport(rawJson: string): DoctorReport | undefined {
   } catch {
     return undefined;
   }
+}
+
+export function parseVeylDoctorReport(raw: string): VeylDoctorReport | undefined {
+  try {
+    const parsed = JSON.parse(raw) as Partial<VeylDoctorReport>;
+    if (typeof parsed.healthy === 'boolean' && Array.isArray(parsed.checks)) {
+      return {
+        healthy: parsed.healthy,
+        veyl_version: typeof parsed.veyl_version === 'string' ? parsed.veyl_version : undefined,
+        checks: parsed.checks.map((c) => ({
+          name: String(c.name ?? 'unknown'),
+          path: typeof c.path === 'string' ? c.path : undefined,
+          status: String(c.status ?? 'unknown'),
+          version: typeof c.version === 'string' ? c.version : undefined,
+        })),
+      };
+    }
+  } catch {
+    // Fallback to text parsing if older veyl binary does not emit JSON
+  }
+
+  const lines = raw.split(/\r?\n/);
+  const checks: DoctorCheckItem[] = [];
+  for (const line of lines) {
+    const m = line.match(/[├└]─\s*([●▲✕])\s+([^\s]+)\s*(.*)$/);
+    if (m) {
+      checks.push({
+        name: m[2].trim(),
+        status: m[1] === '●' ? 'ok' : m[1] === '▲' ? 'warning' : 'error',
+        version: m[3].trim() || undefined,
+      });
+    }
+  }
+  if (checks.length === 0) {
+    return undefined;
+  }
+  return {
+    checks,
+    healthy: checks.every((c) => c.status === 'ok'),
+    veyl_version: parseVersionString(raw),
+  };
+}
+
+export function buildCheckVerifyArgs(filePath: string, options: CheckVerifyOptions = {}): string[] {
+  const args: string[] = ['check'];
+  if (options.emitSmt2) {
+    args.push('--emit-smt2');
+  } else if (options.verify !== false) {
+    args.push('--verify');
+  }
+  if (options.smtBackend && options.smtBackend !== 'auto') {
+    args.push('--smt', options.smtBackend);
+  }
+  if (options.theory && options.theory !== 'standard') {
+    args.push('--theory', options.theory);
+  }
+  if (options.cegar && !options.emitSmt2) {
+    args.push('--cegar');
+  }
+  args.push(filePath);
+  return args;
 }
 
 export async function runCli(
@@ -169,38 +271,50 @@ export async function probeToolVersion(binaryPath: string | undefined): Promise<
 
 export async function discoverToolchain(config: ToolchainConfig = {}): Promise<ToolchainDiscoveryResult> {
   const dirs = candidateSearchDirs();
-  const veylBin = findExecutable(['veyl'], config.veylPath, dirs);
-  const veylTraceBin = findExecutable(
+  const veylFound = findExecutableWithSource(['veyl'], config.veylPath, dirs);
+  const veylcFound = findExecutableWithSource(['veylc'], config.veylcPath, dirs);
+  const veylTraceFound = findExecutableWithSource(
     ['veyl-trace', 'veyltrace', 'veyl-trace-dap'],
     config.veyltracePath,
     dirs
   );
-  const loomBin = findExecutable(['loom'], config.loomPath, dirs);
+  const loomFound = findExecutableWithSource(['loom'], config.loomPath, dirs);
 
-  const [veylVer, veylTraceVer, loomVer] = await Promise.all([
-    probeToolVersion(veylBin),
-    probeToolVersion(veylTraceBin),
-    probeToolVersion(loomBin),
+  const [veylVer, veylcVer, veylTraceVer, loomVer] = await Promise.all([
+    probeToolVersion(veylFound?.path),
+    probeToolVersion(veylcFound?.path),
+    probeToolVersion(veylTraceFound?.path),
+    probeToolVersion(loomFound?.path),
   ]);
 
   return {
     veyl: {
       name: 'veyl',
-      path: veylBin,
+      path: veylFound?.path,
       version: veylVer,
-      available: Boolean(veylBin),
+      available: Boolean(veylFound),
+      source: veylFound?.source,
+    },
+    veylc: {
+      name: 'veylc',
+      path: veylcFound?.path,
+      version: veylcVer,
+      available: Boolean(veylcFound),
+      source: veylcFound?.source,
     },
     veylTrace: {
       name: 'veyl-trace',
-      path: veylTraceBin,
+      path: veylTraceFound?.path,
       version: veylTraceVer,
-      available: Boolean(veylTraceBin),
+      available: Boolean(veylTraceFound),
+      source: veylTraceFound?.source,
     },
     loom: {
       name: 'loom',
-      path: loomBin,
+      path: loomFound?.path,
       version: loomVer,
-      available: Boolean(loomBin),
+      available: Boolean(loomFound),
+      source: loomFound?.source,
     },
   };
 }
@@ -215,4 +329,9 @@ export async function runLoomDoctor(
   }
   const res = await runCli(loomPath, args, manifestDir, 10_000);
   return parseDoctorReport(res.stdout);
+}
+
+export async function runVeylDoctor(veylPath: string): Promise<VeylDoctorReport | undefined> {
+  const res = await runCli(veylPath, ['doctor', '--json'], undefined, 10_000);
+  return parseVeylDoctorReport(res.stdout || res.stderr);
 }
