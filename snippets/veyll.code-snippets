@@ -75,7 +75,7 @@
       "}",
       "",
       "pub fn main() : Int {",
-      "  return ${1:State}(@t)",
+      "  return ${1:State}(0)",
       "}"
     ],
     "description": "Starter skeleton for a Loom weave package"

@@ -70,5 +70,43 @@ describe('TextMate Grammars', () => {
     const scopes = res.tokens.flatMap((t) => t.scopes);
     assert.ok(scopes.includes('support.type.property-name.veyl-toml'));
     assert.ok(scopes.includes('constant.other.class.veyl-toml'));
+
+    const hashLine = grammar.tokenizeLine(
+      'root_checksum = "0x3c4ae2fe645eaff1943a36cab296254dd837eb2c9bfd364bf77121c7a9548acb"',
+      vsctm.INITIAL
+    );
+    const hashScopes = hashLine.tokens.flatMap((t) => t.scopes);
+    assert.ok(hashScopes.includes('constant.numeric.hash.veyl-toml'));
+  });
+
+  it('tokenizes attributes, nested block comments, stdlib types, and numeric literals', async () => {
+    const registry = await createRegistry();
+    const grammar = await registry.loadGrammar('source.veyll');
+    assert.ok(grammar);
+
+    const lines = [
+      '#![no_prelude]',
+      '/* outer /* nested */ still comment */',
+      '@intrinsic("veyl.list.push")',
+      'let x: IntSet = 0xFF',
+      'let ratio: Decimal = 3.14',
+    ];
+
+    let ruleStack = vsctm.INITIAL;
+    const scopes: string[] = [];
+    for (const line of lines) {
+      const res = grammar.tokenizeLine(line, ruleStack);
+      ruleStack = res.ruleStack;
+      for (const tok of res.tokens) {
+        scopes.push(...tok.scopes);
+      }
+    }
+
+    assert.ok(scopes.includes('entity.name.tag.attribute.veyll'));
+    assert.ok(scopes.includes('comment.block.veyll'));
+    assert.ok(scopes.includes('storage.modifier.attribute.veyll'));
+    assert.ok(scopes.includes('support.type.primitive.veyll'));
+    assert.ok(scopes.includes('constant.numeric.hex.veyll'));
+    assert.ok(scopes.includes('constant.numeric.float.veyll'));
   });
 });

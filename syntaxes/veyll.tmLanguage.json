@@ -121,7 +121,7 @@
       "patterns": [
         {
           "name": "support.type.primitive.veyll",
-          "match": "\\b(Int|Float|Bool|String|Tick|Timeline|Option|Result|List|Map|Set|Void|Self)\\b"
+          "match": "\\b(Int|Float|Bool|String|Tick|Timeline|Option|Result|List|Map|Set|IntSet|IntDeque|RingBuffer|Decimal|Void|Self)\\b"
         },
         {
           "name": "entity.name.type.veyll",
