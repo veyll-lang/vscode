@@ -102,11 +102,12 @@ export class ProofInspectorPanel {
 
     let rootChecksum = '';
     let verifyStatus = 'unverified';
+    let tlogCheckpoint: string | undefined;
     const packages: Array<{ name: string; version: string; class: string; checksum: string }> = [];
 
     const tc = this.getToolchain();
     if (tc.loom.path && fs.existsSync(tomlPath)) {
-      const [verifyRes, treeRes] = await Promise.all([
+      const [verifyRes, treeRes, tlogRes] = await Promise.all([
         runCli(
           tc.loom.path,
           ['--manifest-dir', this.lastDir, 'verify', '--proofs', '--json'],
@@ -119,7 +120,17 @@ export class ProofInspectorPanel {
           this.lastDir,
           10_000
         ),
+        runCli(
+          tc.loom.path,
+          ['--manifest-dir', this.lastDir, 'tlog', 'checkpoint'],
+          this.lastDir,
+          8_000
+        ),
       ]);
+
+      if (tlogRes.exitCode === 0 && tlogRes.stdout.trim()) {
+        tlogCheckpoint = tlogRes.stdout.trim().split(/\r?\n/)[0];
+      }
 
       const verified = parseLoomVerifyJson(verifyRes.stdout);
       if (verified) {
@@ -152,6 +163,7 @@ export class ProofInspectorPanel {
         rootChecksum,
         verifyStatus,
         metaProofsSummary,
+        tlogCheckpoint,
         exportedConstraints,
         packages,
       },

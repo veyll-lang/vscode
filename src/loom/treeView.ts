@@ -45,14 +45,29 @@ export class WorkspacePackagesProvider implements vscode.TreeDataProvider<VeyllT
       return element.children;
     }
 
-    const dir = getWorkspaceManifestDir();
-    if (!dir) {
+    const folders = vscode.workspace.workspaceFolders;
+    if (!folders || folders.length === 0) {
       return [new VeyllTreeItem('No workspace folder open', vscode.TreeItemCollapsibleState.None)];
     }
 
+    const roots: VeyllTreeItem[] = [];
+    for (const folder of folders) {
+      const rootItem = await this.buildRootItem(folder.uri.fsPath, folder.name);
+      if (rootItem) {
+        roots.push(rootItem);
+      }
+    }
+
+    if (roots.length === 0) {
+      return [new VeyllTreeItem('No veyl.toml found in workspace', vscode.TreeItemCollapsibleState.None)];
+    }
+    return roots;
+  }
+
+  private async buildRootItem(dir: string, folderName: string): Promise<VeyllTreeItem | undefined> {
     const manifestPath = path.join(dir, 'veyl.toml');
     if (!fs.existsSync(manifestPath)) {
-      return [new VeyllTreeItem('No veyl.toml found in workspace', vscode.TreeItemCollapsibleState.None)];
+      return undefined;
     }
 
     const tc = this.getToolchain();
@@ -89,15 +104,15 @@ export class WorkspacePackagesProvider implements vscode.TreeDataProvider<VeyllT
           );
           root.description =
             depItems.length === 0
-              ? '0 dependencies'
-              : `${depItems.length} deps${tree.diamonds.length > 0 ? ` (${tree.diamonds.length} diamond)` : ''}`;
+              ? `${folderName} · 0 deps`
+              : `${folderName} · ${depItems.length} deps${tree.diamonds.length > 0 ? ` (${tree.diamonds.length} diamond)` : ''}`;
           root.tooltip = `Root BLAKE3: ${tree.rootChecksum ?? 'n/a'}`;
           root.command = {
             command: 'vscode.open',
             title: 'Open veyl.toml',
             arguments: [vscode.Uri.file(manifestPath)],
           };
-          return [root];
+          return root;
         }
       }
     }
@@ -119,8 +134,22 @@ export class WorkspacePackagesProvider implements vscode.TreeDataProvider<VeyllT
       return item;
     });
 
+    for (const member of meta.workspaceMembers) {
+      const memberItem = new VeyllTreeItem(`● ${member}`, vscode.TreeItemCollapsibleState.None);
+      memberItem.description = 'workspace member';
+      const memberManifest = path.join(dir, member, 'veyl.toml');
+      if (fs.existsSync(memberManifest)) {
+        memberItem.command = {
+          command: 'vscode.open',
+          title: 'Open Member veyl.toml',
+          arguments: [vscode.Uri.file(memberManifest)],
+        };
+      }
+      depItems.push(memberItem);
+    }
+
     const root = new VeyllTreeItem(
-      `● ${meta.name ?? 'package'}@${meta.version ?? '0.1.0'}`,
+      `● ${meta.name ?? folderName}@${meta.version ?? '0.1.0'}`,
       depItems.length > 0
         ? vscode.TreeItemCollapsibleState.Expanded
         : vscode.TreeItemCollapsibleState.None,
@@ -132,7 +161,7 @@ export class WorkspacePackagesProvider implements vscode.TreeDataProvider<VeyllT
       title: 'Open veyl.toml',
       arguments: [vscode.Uri.file(manifestPath)],
     };
-    return [root];
+    return root;
   }
 }
 

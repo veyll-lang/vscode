@@ -11,6 +11,7 @@ interface ProofPayload {
   rootChecksum: string;
   verifyStatus: string;
   metaProofsSummary?: string;
+  tlogCheckpoint?: string;
   exportedConstraints: Array<{ name: string; expr: string; kind?: 'exported' | 'required' }>;
   packages: Array<{ name: string; version: string; class: string; checksum: string }>;
 }
@@ -48,12 +49,16 @@ function render(data: ProofPayload): void {
   const metaRow = data.metaProofsSummary
     ? `<tr><th>META/proofs.json</th><td class="mono">${escapeHtml(data.metaProofsSummary)}</td></tr>`
     : '';
+  const tlogRow = data.tlogCheckpoint
+    ? `<tr><th>loom-tlog</th><td class="mono">● ${escapeHtml(data.tlogCheckpoint)}</td></tr>`
+    : '';
 
   pkgMeta.innerHTML = `
     <tr><th>Package</th><td class="mono">${escapeHtml(data.packageName)}@${escapeHtml(data.packageVersion)}</td></tr>
     <tr><th>Loom Class</th><td><span class="badge badge-indigo">${escapeHtml(data.packageClass)}</span></td></tr>
     <tr><th>Root BLAKE3</th><td class="mono">${escapeHtml(data.rootChecksum || 'Not locked yet')}${copyBtn}</td></tr>
     ${metaRow}
+    ${tlogRow}
   `;
 
   document.getElementById('btn-copy-root')?.addEventListener('click', () => {
