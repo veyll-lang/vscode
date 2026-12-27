@@ -1,0 +1,55 @@
+import * as assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
+describe('Extension Manifest (package.json)', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8'));
+
+  it('references existing asset files for grammars, schemas, icons, and snippets', () => {
+    assert.ok(fs.existsSync(path.resolve(pkg.icon)), `Missing icon: ${pkg.icon}`);
+    assert.ok(fs.existsSync(path.resolve(pkg.contributes.snippets[0].path)));
+    assert.ok(fs.existsSync(path.resolve(pkg.contributes.iconThemes[0].path)));
+
+    for (const lang of pkg.contributes.languages) {
+      assert.ok(fs.existsSync(path.resolve(lang.configuration)), `Missing ${lang.configuration}`);
+    }
+    for (const gram of pkg.contributes.grammars) {
+      assert.ok(fs.existsSync(path.resolve(gram.path)), `Missing ${gram.path}`);
+    }
+    for (const val of pkg.contributes.jsonValidation) {
+      assert.ok(fs.existsSync(path.resolve(val.url)), `Missing ${val.url}`);
+    }
+    for (const container of pkg.contributes.viewsContainers.activitybar) {
+      assert.ok(fs.existsSync(path.resolve(container.icon)), `Missing ${container.icon}`);
+    }
+    for (const view of pkg.contributes.views.veyll) {
+      assert.ok(fs.existsSync(path.resolve(view.icon)), `Missing ${view.icon}`);
+    }
+
+    const iconThemePath = path.resolve(pkg.contributes.iconThemes[0].path);
+    const iconThemeDir = path.dirname(iconThemePath);
+    const iconTheme = JSON.parse(fs.readFileSync(iconThemePath, 'utf8'));
+    for (const [key, def] of Object.entries(iconTheme.iconDefinitions as Record<string, { iconPath: string }>)) {
+      assert.ok(fs.existsSync(path.resolve(iconThemeDir, def.iconPath)), `Missing icon for ${key}: ${def.iconPath}`);
+    }
+  });
+
+  it('defines all required configuration keys and veyltrace debugger', () => {
+    const props = Object.keys(pkg.contributes.configuration.properties);
+    for (const key of [
+      'veyll.toolchain.veylPath',
+      'veyll.toolchain.veyltracePath',
+      'veyll.toolchain.loomPath',
+      'veyll.lsp.enable',
+      'veyll.lsp.trace.server',
+      'veyll.loom.codeLens.enable',
+      'veyll.loom.verifyOnSave',
+      'veyll.trace.defaultReplayMode',
+    ]) {
+      assert.ok(props.includes(key), `Missing setting ${key}`);
+    }
+
+    assert.equal(pkg.contributes.debuggers[0].type, 'veyltrace');
+    assert.equal(pkg.contributes.problemMatchers[0].name, 'veyll');
+  });
+});

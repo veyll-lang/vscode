@@ -1,0 +1,12 @@
+[package]
+name = "sample_pkg"
+version = "0.1.0"
+edition = "2026"
+class = "weave"
+description = "Sample Veyll package for VS Code integration tests"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+
+[constraints]
+NonNeg = "forall t: State(t) >= 0"

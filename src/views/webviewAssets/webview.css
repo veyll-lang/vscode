@@ -1,0 +1,172 @@
+:root {
+  --veyll-indigo: #5B6BF8;
+  --veyll-cyan: #2CC7D0;
+  --veyll-mint: #34D399;
+  --veyll-mint-light: #0F8A5F;
+  --veyll-amber: #F59E0B;
+  --veyll-error: #EF4444;
+}
+
+body.vscode-light {
+  --veyll-mint-active: var(--veyll-mint-light);
+}
+
+body.vscode-dark,
+body.vscode-high-contrast {
+  --veyll-mint-active: var(--veyll-mint);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 16px;
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-foreground);
+  background: var(--vscode-editor-background);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  margin-bottom: 14px;
+}
+
+.title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid currentColor;
+}
+
+.badge-valid { color: var(--veyll-mint-active); }
+.badge-warn { color: var(--veyll-amber); }
+.badge-err { color: var(--veyll-error); }
+.badge-indigo { color: var(--veyll-indigo); }
+.badge-cyan { color: var(--veyll-cyan); }
+
+.toolbar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+button {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 5px 10px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+button:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+
+button.secondary {
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 14px;
+}
+
+@media (max-width: 820px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card {
+  background: var(--vscode-sideBar-background);
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 6px;
+  padding: 12px;
+}
+
+.card h2 {
+  margin: 0 0 10px 0;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vscode-descriptionForeground);
+}
+
+.dag-container {
+  overflow: auto;
+  min-height: 320px;
+  background: var(--vscode-editor-background);
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 4px;
+}
+
+svg.dag {
+  display: block;
+  min-width: 100%;
+}
+
+.dag-node {
+  cursor: pointer;
+}
+
+.dag-node circle {
+  transition: r 120ms ease, stroke-width 120ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dag-node circle {
+    transition: none;
+  }
+}
+
+.kv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.kv-table th,
+.kv-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  vertical-align: top;
+}
+
+.kv-table th {
+  color: var(--vscode-descriptionForeground);
+  font-weight: 600;
+}
+
+.mono {
+  font-family: var(--vscode-editor-font-family);
+  word-break: break-all;
+}
+
+.empty-state {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--vscode-descriptionForeground);
+}

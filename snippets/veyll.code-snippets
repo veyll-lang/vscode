@@ -1,0 +1,83 @@
+{
+  "State Declaration": {
+    "prefix": "state",
+    "body": [
+      "state ${1:Counter}(t) : ${2:Int} = ${3:0}"
+    ],
+    "description": "Declare a temporal state variable indexed by tick t"
+  },
+  "Reversible Transition (~>)": {
+    "prefix": "transition",
+    "body": [
+      "state ${1:Next}(t) : ${2:Int} = ${1:Next}(t-1) ~> ${3:expr}"
+    ],
+    "description": "Declare a reversible temporal transition using ~>"
+  },
+  "Public Constraint": {
+    "prefix": "constraint",
+    "body": [
+      "pub constraint ${1:NonNegative} {",
+      "  forall t: ${2:State}(t) >= ${3:0}",
+      "}"
+    ],
+    "description": "Define an exported temporal constraint"
+  },
+  "Invariant": {
+    "prefix": "invariant",
+    "body": [
+      "invariant ${1:Conservation} {",
+      "  forall t: ${2:Balance}(t) == ${3:Balance}(t-1)",
+      "}"
+    ],
+    "description": "Define a temporal invariant across all ticks"
+  },
+  "Timeline Branch": {
+    "prefix": "branch",
+    "body": [
+      "branch ${1:alt_path} {",
+      "  ${0:// Speculative timeline transitions}",
+      "}"
+    ],
+    "description": "Fork a speculative timeline branch"
+  },
+  "Knot Package Skeleton": {
+    "prefix": "knot",
+    "body": [
+      "// Foundation knot module (zero external dependencies)",
+      "state ${1:Value}(t) : ${2:Int} = ${3:0}",
+      "",
+      "pub constraint ${4:WellFormed} {",
+      "  forall t: ${1:Value}(t) >= 0",
+      "}"
+    ],
+    "description": "Starter skeleton for a Loom knot package"
+  },
+  "Strand Package Skeleton": {
+    "prefix": "strand",
+    "body": [
+      "// Composable strand module",
+      "import ${1:foundation_knot} as ${2:base}",
+      "",
+      "pub fn ${3:step}(x: ${4:Int}) : ${4:Int} {",
+      "  return x + 1",
+      "}"
+    ],
+    "description": "Starter skeleton for a Loom strand package"
+  },
+  "Weave Package Skeleton": {
+    "prefix": "weave",
+    "body": [
+      "// Verified domain module or application (weave)",
+      "state ${1:State}(t) : Int = 0",
+      "",
+      "constraint ${2:NonNeg} {",
+      "  forall t: ${1:State}(t) >= 0",
+      "}",
+      "",
+      "pub fn main() : Int {",
+      "  return ${1:State}(@t)",
+      "}"
+    ],
+    "description": "Starter skeleton for a Loom weave package"
+  }
+}

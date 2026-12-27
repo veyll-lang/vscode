@@ -1,0 +1,9 @@
+state State(t) : Int = 0
+
+pub constraint NonNeg {
+  forall t: State(t) >= 0
+}
+
+pub fn main() : Int {
+  return State(@t)
+}

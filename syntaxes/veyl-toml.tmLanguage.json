@@ -1,0 +1,99 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Veyll Manifest (veyl.toml / veyl.lock)",
+  "scopeName": "source.veyl-toml",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#section-headers" },
+    { "include": "#keys" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#booleans" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.number-sign.toml",
+          "match": "#.*$"
+        }
+      ]
+    },
+    "section-headers": {
+      "patterns": [
+        {
+          "match": "^\\s*(\\[\\[?\\s*(package|dependencies|constraints|required_constraints|workspace|patch(?:\\.[a-zA-Z0-9_-]+)?|registries|packages)\\s*\\]\\]?)",
+          "captures": {
+            "1": { "name": "entity.name.section.veyl-toml" },
+            "2": { "name": "support.type.section.veyl-toml" }
+          }
+        },
+        {
+          "match": "^\\s*(\\[\\[?[^\\]]+\\]\\]?)",
+          "captures": {
+            "1": { "name": "entity.name.section.toml" }
+          }
+        }
+      ]
+    },
+    "keys": {
+      "patterns": [
+        {
+          "match": "^\\s*(name|version|edition|class|description|license|root_package|root_checksum|checksum)\\s*(=)",
+          "captures": {
+            "1": { "name": "support.type.property-name.veyl-toml" },
+            "2": { "name": "punctuation.separator.key-value.toml" }
+          }
+        },
+        {
+          "match": "^\\s*([a-zA-Z0-9_-]+)\\s*(=)",
+          "captures": {
+            "1": { "name": "variable.other.key.toml" },
+            "2": { "name": "punctuation.separator.key-value.toml" }
+          }
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "constant.other.class.veyl-toml",
+          "match": "\"(knot|strand|weave)\""
+        },
+        {
+          "name": "constant.numeric.hash.veyl-toml",
+          "match": "\"0x[0-9a-fA-F]{64}\""
+        },
+        {
+          "name": "string.quoted.double.toml",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            { "name": "constant.character.escape.toml", "match": "\\\\." }
+          ]
+        },
+        {
+          "name": "string.quoted.single.literal.toml",
+          "begin": "'",
+          "end": "'"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.integer.toml",
+          "match": "\\b[0-9]+\\b"
+        }
+      ]
+    },
+    "booleans": {
+      "patterns": [
+        {
+          "name": "constant.language.boolean.toml",
+          "match": "\\b(true|false)\\b"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-test/
+.vscode-test/
+*.vsix
+.veyll-cache/
+.loom/
+*.vyltrace
+*.vyltrace.idx
+.DS_Store
+Thumbs.db

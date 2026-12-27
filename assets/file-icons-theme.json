@@ -1,0 +1,62 @@
+{
+  "iconDefinitions": {
+    "vyl": {
+      "iconPath": "./file-icons/vyl.svg"
+    },
+    "vyltrace": {
+      "iconPath": "./file-icons/vyltrace.svg"
+    },
+    "manifest": {
+      "iconPath": "./file-icons/manifest.svg"
+    },
+    "lock": {
+      "iconPath": "./file-icons/lock.svg"
+    },
+    "vylc": {
+      "iconPath": "./file-icons/vylc.svg"
+    },
+    "vylspec": {
+      "iconPath": "./file-icons/vylspec.svg"
+    },
+    "vyltest": {
+      "iconPath": "./file-icons/vyltest.svg"
+    },
+    "vylpkg": {
+      "iconPath": "./file-icons/vylpkg.svg"
+    },
+    "vylidx": {
+      "iconPath": "./file-icons/vylidx.svg"
+    },
+    "vylproof": {
+      "iconPath": "./file-icons/vylproof.svg"
+    },
+    "loomtoml": {
+      "iconPath": "./file-icons/loomtoml.svg"
+    },
+    "vylfmt": {
+      "iconPath": "./file-icons/vylfmt.svg"
+    }
+  },
+  "fileExtensions": {
+    "vyl": "vyl",
+    "vyltrace": "vyltrace",
+    "vylc": "vylc",
+    "vylir": "vylc",
+    "vylspec": "vylspec",
+    "vyltest": "vyltest",
+    "test.vyl": "vyltest",
+    "vylpkg": "vylpkg",
+    "vylidx": "vylidx",
+    "loom-idx": "vylidx",
+    "vylproof": "vylproof",
+    "vylfmt": "vylfmt",
+    "vylignore": "vylfmt"
+  },
+  "fileNames": {
+    "veyl.toml": "manifest",
+    "veyl.lock": "lock",
+    "loom.toml": "loomtoml",
+    ".vylfmt": "vylfmt",
+    ".vylignore": "vylfmt"
+  }
+}

@@ -1,0 +1,580 @@
+{
+  "name": "veyll",
+  "displayName": "Veyll",
+  "description": "Official Veyll language support, Veyll Trace temporal debugger, and Loom package manager integration for Visual Studio Code.",
+  "version": "1.0.0",
+  "publisher": "veyll-lang",
+  "license": "MIT OR Apache-2.0",
+  "icon": "assets/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/veyll-lang/vscode.git"
+  },
+  "homepage": "https://github.com/veyll-lang/vscode#readme",
+  "bugs": {
+    "url": "https://github.com/veyll-lang/vscode/issues"
+  },
+  "keywords": [
+    "veyll",
+    "temporal",
+    "constraints",
+    "veyl-trace",
+    "loom",
+    "debugger",
+    "language-server"
+  ],
+  "categories": [
+    "Programming Languages",
+    "Debuggers",
+    "Linters",
+    "Formatters",
+    "Visualization"
+  ],
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "activationEvents": [
+    "onLanguage:veyll",
+    "onLanguage:veyl-toml",
+    "workspaceContains:veyl.toml",
+    "onDebugInitialConfigurations",
+    "onDebugResolve:veyltrace"
+  ],
+  "main": "./dist/extension.js",
+  "scripts": {
+    "build": "node esbuild.config.mjs --production",
+    "watch": "node esbuild.config.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test",
+    "test:unit": "mocha --require tsx test/unit/**/*.test.ts",
+    "test:integration": "node dist-test/test/integration/runTest.js",
+    "test": "npm run typecheck && npm run lint && npm run build && npm run test:unit",
+    "package": "npx @vscode/vsce package",
+    "vscode:prepublish": "npm run build"
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "veyll",
+        "aliases": [
+          "Veyll",
+          "veyll"
+        ],
+        "extensions": [
+          ".vyl"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./assets/file-icons/vyl.svg",
+          "dark": "./assets/file-icons/vyl.svg"
+        }
+      },
+      {
+        "id": "veyl-toml",
+        "aliases": [
+          "Veyll Manifest",
+          "veyl.toml"
+        ],
+        "filenames": [
+          "veyl.toml",
+          "veyl.lock"
+        ],
+        "configuration": "./veyl-toml-configuration.json",
+        "icon": {
+          "light": "./assets/file-icons/manifest.svg",
+          "dark": "./assets/file-icons/manifest.svg"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "veyll",
+        "scopeName": "source.veyll",
+        "path": "./syntaxes/veyll.tmLanguage.json"
+      },
+      {
+        "language": "veyl-toml",
+        "scopeName": "source.veyl-toml",
+        "path": "./syntaxes/veyl-toml.tmLanguage.json",
+        "injectTo": [
+          "source.toml"
+        ]
+      }
+    ],
+    "snippets": [
+      {
+        "language": "veyll",
+        "path": "./snippets/veyll.code-snippets"
+      }
+    ],
+    "iconThemes": [
+      {
+        "id": "veyll-file-icons",
+        "label": "Veyll Icons",
+        "path": "./assets/file-icons-theme.json"
+      }
+    ],
+    "jsonValidation": [
+      {
+        "fileMatch": "veyl.toml",
+        "url": "./schemas/veyl.toml.schema.json"
+      },
+      {
+        "fileMatch": "veyl.lock",
+        "url": "./schemas/veyl.lock.schema.json"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "veyltrace",
+        "label": "Veyll Trace",
+        "languages": [
+          "veyll"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Path to a .vyl source file or .vyltrace bundle to debug or replay.",
+                "default": "${file}"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Additional arguments passed to veyl-trace.",
+                "default": []
+              },
+              "cwd": {
+                "type": "string",
+                "description": "Working directory for the debug session.",
+                "default": "${workspaceFolder}"
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Pause at tick 0 on launch.",
+                "default": true
+              },
+              "breakTick": {
+                "type": "integer",
+                "description": "Optional logical tick breakpoint."
+              },
+              "replayMode": {
+                "type": "string",
+                "enum": [
+                  "timeline",
+                  "text"
+                ],
+                "description": "Default visualization mode when replaying a .vyltrace bundle.",
+                "default": "timeline"
+              }
+            }
+          },
+          "attach": {
+            "required": [
+              "port"
+            ],
+            "properties": {
+              "host": {
+                "type": "string",
+                "description": "Host running `veyl-trace dap --port <PORT>`.",
+                "default": "127.0.0.1"
+              },
+              "port": {
+                "type": "integer",
+                "description": "TCP port of the running veyl-trace DAP server.",
+                "default": 4711
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "veyltrace",
+            "request": "launch",
+            "name": "Debug Current Veyll File",
+            "program": "${file}",
+            "stopOnEntry": true
+          },
+          {
+            "type": "veyltrace",
+            "request": "launch",
+            "name": "Replay .vyltrace Bundle",
+            "program": "${workspaceFolder}/out.vyltrace",
+            "replayMode": "timeline"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Veyll Trace: Launch .vyl",
+            "description": "Launch a .vyl file under the Veyll Trace temporal debugger",
+            "body": {
+              "type": "veyltrace",
+              "request": "launch",
+              "name": "${1:Debug Veyll}",
+              "program": "${2:${file}}",
+              "stopOnEntry": true
+            }
+          },
+          {
+            "label": "Veyll Trace: Attach to DAP Server",
+            "description": "Attach to a running veyl-trace dap --port server",
+            "body": {
+              "type": "veyltrace",
+              "request": "attach",
+              "name": "${1:Attach Veyll Trace}",
+              "host": "127.0.0.1",
+              "port": 4711
+            }
+          }
+        ]
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "veyll",
+          "title": "Veyll",
+          "icon": "assets/activity-bar/veyll-sidebar.svg"
+        }
+      ]
+    },
+    "views": {
+      "veyll": [
+        {
+          "id": "veyll.workspacePackages",
+          "name": "Workspace & Dependencies",
+          "icon": "assets/activity-bar/loom-sidebar.svg",
+          "contextualTitle": "Veyll Packages"
+        },
+        {
+          "id": "veyll.exportedConstraints",
+          "name": "Exported Constraints",
+          "icon": "assets/activity-bar/veyll-sidebar.svg",
+          "contextualTitle": "Veyll Constraints"
+        },
+        {
+          "id": "veyll.toolchainStatus",
+          "name": "Toolchain Status",
+          "icon": "assets/activity-bar/trace-sidebar.svg",
+          "contextualTitle": "Veyll Toolchain"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "veyll.lsp.restart",
+        "title": "Veyll: Restart Language Server",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "veyll.lsp.showOutput",
+        "title": "Veyll: Show Language Server Output",
+        "icon": "$(output)"
+      },
+      {
+        "command": "veyll.checkVerify",
+        "title": "Veyll: Check & Verify Proofs",
+        "icon": "$(verified)"
+      },
+      {
+        "command": "veyll.runFile",
+        "title": "Veyll: Run File",
+        "icon": "$(play)"
+      },
+      {
+        "command": "veyll.trace.stepBackward",
+        "title": "Veyll Trace: Step Backward",
+        "icon": "$(debug-step-back)"
+      },
+      {
+        "command": "veyll.trace.jumpToTick",
+        "title": "Veyll Trace: Jump to Tick...",
+        "icon": "$(debug-step-over)"
+      },
+      {
+        "command": "veyll.trace.switchBranch",
+        "title": "Veyll Trace: Switch Timeline Branch...",
+        "icon": "$(git-branch)"
+      },
+      {
+        "command": "veyll.trace.sliceCausality",
+        "title": "Veyll Trace: Slice Causality for Variable",
+        "icon": "$(graph)"
+      },
+      {
+        "command": "veyll.trace.openTimelineDag",
+        "title": "Veyll Trace: Open 1:2-Slope Timeline DAG",
+        "icon": "$(type-hierarchy-sub)"
+      },
+      {
+        "command": "veyll.loom.init",
+        "title": "Loom: Init Package...",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "veyll.loom.lock",
+        "title": "Loom: Lock Dependencies",
+        "icon": "$(lock)"
+      },
+      {
+        "command": "veyll.loom.install",
+        "title": "Loom: Install Dependencies",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "veyll.loom.check",
+        "title": "Loom: Check Constraints",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "veyll.loom.compat",
+        "title": "Loom: Check Compatibility",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "veyll.loom.verify",
+        "title": "Loom: Verify Proofs & Tlog",
+        "icon": "$(verified-filled)"
+      },
+      {
+        "command": "veyll.loom.publishDryRun",
+        "title": "Loom: Dry-Run Publish",
+        "icon": "$(package)"
+      },
+      {
+        "command": "veyll.loom.doctor",
+        "title": "Loom: Run Doctor",
+        "icon": "$(pulse)"
+      },
+      {
+        "command": "veyll.loom.tree",
+        "title": "Loom: Show Dependency Tree",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "veyll.loom.openProofInspector",
+        "title": "Loom: Open Proof & Dependency Inspector",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "veyll.views.refresh",
+        "title": "Veyll: Refresh Views",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "veyll.statusMenu",
+        "title": "Veyll: Open Toolchain Quick Menu"
+      }
+    ],
+    "menus": {
+      "debug/toolBar": [
+        {
+          "command": "veyll.trace.stepBackward",
+          "when": "debugType == 'veyltrace'",
+          "group": "navigation@1"
+        },
+        {
+          "command": "veyll.trace.jumpToTick",
+          "when": "debugType == 'veyltrace'",
+          "group": "navigation@2"
+        },
+        {
+          "command": "veyll.trace.switchBranch",
+          "when": "debugType == 'veyltrace'",
+          "group": "navigation@3"
+        },
+        {
+          "command": "veyll.trace.openTimelineDag",
+          "when": "debugType == 'veyltrace'",
+          "group": "navigation@4"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "veyll.trace.sliceCausality",
+          "when": "editorLangId == 'veyll'",
+          "group": "veyll@1"
+        },
+        {
+          "command": "veyll.checkVerify",
+          "when": "editorLangId == 'veyll'",
+          "group": "veyll@2"
+        },
+        {
+          "command": "veyll.trace.openTimelineDag",
+          "when": "editorLangId == 'veyll' || resourceExtname == '.vyltrace'",
+          "group": "veyll@3"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "veyll.views.refresh",
+          "when": "view =~ /^veyll\\./",
+          "group": "navigation@1"
+        },
+        {
+          "command": "veyll.loom.verify",
+          "when": "view == 'veyll.workspacePackages'",
+          "group": "navigation@2"
+        },
+        {
+          "command": "veyll.loom.openProofInspector",
+          "when": "view == 'veyll.workspacePackages'",
+          "group": "navigation@3"
+        },
+        {
+          "command": "veyll.loom.doctor",
+          "when": "view == 'veyll.toolchainStatus'",
+          "group": "navigation@2"
+        }
+      ]
+    },
+    "taskDefinitions": [
+      {
+        "type": "veyll",
+        "required": [
+          "command"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "enum": [
+              "run",
+              "check",
+              "test",
+              "lock",
+              "install",
+              "verify",
+              "pack"
+            ],
+            "description": "The Veyll or Loom command to run."
+          },
+          "file": {
+            "type": "string",
+            "description": "Optional target .vyl file or directory."
+          },
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Additional CLI arguments."
+          }
+        }
+      }
+    ],
+    "problemMatchers": [
+      {
+        "name": "veyll",
+        "label": "Veyll compiler & constraint solver",
+        "owner": "veyll",
+        "fileLocation": [
+          "autoDetect",
+          "${workspaceFolder}"
+        ],
+        "pattern": [
+          {
+            "regexp": "^(error|warning)(?:\\[([A-Z0-9]+)\\])?:\\s*(.+)$",
+            "severity": 1,
+            "code": 2,
+            "message": 3
+          },
+          {
+            "regexp": "^\\s*-->\\s+(.+):(\\d+):(\\d+)\\s*$",
+            "file": 1,
+            "line": 2,
+            "column": 3
+          }
+        ]
+      }
+    ],
+    "configuration": {
+      "title": "Veyll",
+      "properties": {
+        "veyll.toolchain.veylPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the `veyl` compiler/LSP executable. Leave empty to auto-discover on PATH or ~/.veyll/bin."
+        },
+        "veyll.toolchain.veyltracePath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the `veyl-trace` (or `veyltrace`) debugger executable. Leave empty to auto-discover."
+        },
+        "veyll.toolchain.loomPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the `loom` package manager executable. Leave empty to auto-discover."
+        },
+        "veyll.lsp.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable the Veyll Language Server (`veyl lsp --stdio`)."
+        },
+        "veyll.lsp.extraArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Extra CLI arguments passed to `veyl lsp`."
+        },
+        "veyll.lsp.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "description": "Traces communication between VS Code and the Veyll Language Server."
+        },
+        "veyll.loom.codeLens.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show CodeLens actions in `.vyl` and `veyl.toml` files."
+        },
+        "veyll.loom.verifyOnSave": {
+          "type": "boolean",
+          "default": false,
+          "description": "Automatically run `veyl check --verify` when saving a `.vyl` file."
+        },
+        "veyll.trace.defaultReplayMode": {
+          "type": "string",
+          "enum": [
+            "timeline",
+            "text"
+          ],
+          "default": "timeline",
+          "description": "Default presentation mode when opening or replaying `.vyltrace` bundles."
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.18.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.10.5",
+    "@types/vscode": "^1.90.0",
+    "@vscode/test-electron": "^2.4.1",
+    "@vscode/vsce": "^3.2.2",
+    "ajv": "^8.17.1",
+    "esbuild": "^0.24.2",
+    "eslint": "^9.18.0",
+    "mocha": "^11.1.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.20.0",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.2.0"
+  }
+}

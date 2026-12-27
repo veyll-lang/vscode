@@ -1,0 +1,99 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://veyll.org/schemas/veyl.toml.schema.json",
+  "title": "Veyll Package Manifest (veyl.toml)",
+  "type": "object",
+  "required": ["package"],
+  "properties": {
+    "package": {
+      "type": "object",
+      "required": ["name", "version", "edition", "class"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^(@[a-z0-9-]+/)?[a-z][a-z0-9_-]*$",
+          "description": "Package identifier (optionally scoped with @org/)."
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?$",
+          "description": "Semantic version (SemVer 2.0.0)."
+        },
+        "edition": {
+          "type": "string",
+          "enum": ["2026"],
+          "description": "Veyll language edition."
+        },
+        "class": {
+          "type": "string",
+          "enum": ["knot", "strand", "weave"],
+          "description": "Loom package class: knot (foundation), strand (composable), or weave (application/domain)."
+        },
+        "description": { "type": "string" },
+        "license": { "type": "string" },
+        "repository": { "type": "string", "format": "uri" },
+        "authors": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "additionalProperties": true
+    },
+    "dependencies": {
+      "type": "object",
+      "description": "Runtime and temporal dependencies.",
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "string" },
+          {
+            "type": "object",
+            "properties": {
+              "version": { "type": "string" },
+              "path": { "type": "string" },
+              "registry": { "type": "string" },
+              "class": { "type": "string", "enum": ["knot", "strand", "weave"] }
+            }
+          }
+        ]
+      }
+    },
+    "constraints": {
+      "type": "object",
+      "description": "Exported temporal constraints.",
+      "additionalProperties": { "type": "string" }
+    },
+    "required_constraints": {
+      "type": "object",
+      "description": "Required temporal contracts from dependencies.",
+      "additionalProperties": { "type": "string" }
+    },
+    "workspace": {
+      "type": "object",
+      "properties": {
+        "members": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "exclude": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "patch": {
+      "type": "object",
+      "description": "Dependency source overrides.",
+      "additionalProperties": { "type": "object" }
+    },
+    "registries": {
+      "type": "object",
+      "description": "Named Loom registry URLs.",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "index": { "type": "string" }
+        }
+      }
+    }
+  }
+}

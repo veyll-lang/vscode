@@ -1,0 +1,42 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://veyll.org/schemas/veyl.lock.schema.json",
+  "title": "Veyll Lockfile (veyl.lock)",
+  "type": "object",
+  "required": ["version", "root_package", "root_checksum", "packages"],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Lockfile format version."
+    },
+    "root_package": {
+      "type": "string",
+      "description": "Root package name@version."
+    },
+    "root_checksum": {
+      "type": "string",
+      "pattern": "^0x[0-9a-fA-F]{64}$",
+      "description": "BLAKE3 root digest."
+    },
+    "packages": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["version", "checksum"],
+        "properties": {
+          "version": { "type": "string" },
+          "class": { "type": "string", "enum": ["knot", "strand", "weave"] },
+          "checksum": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{64}$"
+          },
+          "dependencies": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}
