@@ -1,11 +1,14 @@
 import * as vscode from 'vscode';
 import {
   discoverToolchain,
+  runCli,
   runLoomDoctor,
   runVeylDoctor,
   type ToolchainDiscoveryResult,
 } from './toolchain.js';
 import { VeyllLspManager } from './lsp/client.js';
+import { VeyllTestController } from './testing/controller.js';
+import { parseVeylAuditJson } from './testing/testParser.js';
 import {
   VEYLL_SEMANTIC_TOKEN_LEGEND,
   VeyllDocumentSymbolProvider,
@@ -109,11 +112,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   };
 
   const doctorChannel = vscode.window.createOutputChannel('Veyll Toolchain Doctor');
+  const testController = new VeyllTestController(getToolchain);
 
   const formattingProvider = new VeyllDocumentFormattingProvider(getToolchain);
 
   context.subscriptions.push(
     doctorChannel,
+    testController,
     vscode.window.registerTreeDataProvider('veyll.workspacePackages', packagesProvider),
     vscode.window.registerTreeDataProvider('veyll.exportedConstraints', constraintsProvider),
     vscode.window.registerTreeDataProvider('veyll.toolchainStatus', toolchainProvider),
@@ -237,6 +242,69 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       }
       doctorChannel.show(true);
       refreshAllViews();
+    }),
+    vscode.commands.registerCommand('veyll.bench', async (uri?: vscode.Uri) => {
+      const target = uri ?? vscode.window.activeTextEditor?.document.uri;
+      if (!toolchain.veyl.path || !target || target.scheme !== 'file') {
+        void vscode.window.showInformationMessage('Open a .vyl file to run benchmarks.');
+        return;
+      }
+      const veylBin = toolchain.veyl.path;
+      const res = await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: `Veyll: Benchmarking ${vscode.workspace.asRelativePath(target)}…`,
+          cancellable: false,
+        },
+        () => runCli(veylBin, ['bench', target.fsPath], undefined, 60_000)
+      );
+      doctorChannel.clear();
+      doctorChannel.appendLine(`=== Veyll Benchmark (${target.fsPath}) ===`);
+      doctorChannel.appendLine((res.stdout || res.stderr).trim());
+      doctorChannel.show(true);
+    }),
+    vscode.commands.registerCommand('veyll.audit', async () => {
+      if (!toolchain.veyl.path) {
+        void vscode.window.showWarningMessage('▲ `veyl` binary is required for WCAG & determinism audit.');
+        return;
+      }
+      const dir = getWorkspaceManifestDir();
+      if (!dir) {
+        return;
+      }
+      const res = await runCli(toolchain.veyl.path, ['audit', '--json', dir], dir, 30_000);
+      const parsed = parseVeylAuditJson(res.stdout);
+      doctorChannel.clear();
+      doctorChannel.appendLine(`=== Veyll WCAG 2.1 AA & Determinism Audit (${dir}) ===`);
+      if (parsed) {
+        for (const c of parsed.checks) {
+          const mark = c.status === 'ok' || c.status === 'pass' ? '●' : '▲';
+          doctorChannel.appendLine(`  ${mark} ${c.name}: ${c.status}${c.details ? ` — ${c.details}` : ''}`);
+        }
+        void vscode.window.showInformationMessage(
+          parsed.passed ? '● Veyll WCAG 2.1 AA & determinism audit passed.' : '▲ Veyll audit reported warnings.'
+        );
+      } else {
+        doctorChannel.appendLine((res.stdout || res.stderr).trim());
+      }
+      doctorChannel.show(true);
+    }),
+    vscode.commands.registerCommand('veyll.docPreview', async (uri?: vscode.Uri) => {
+      const target = uri ?? vscode.window.activeTextEditor?.document.uri;
+      if (!toolchain.veyl.path || !target || target.scheme !== 'file') {
+        void vscode.window.showInformationMessage('Open a .vyl file to generate documentation.');
+        return;
+      }
+      const res = await runCli(toolchain.veyl.path, ['doc', '--format', 'md', target.fsPath]);
+      if (res.exitCode !== 0 && !res.stdout.trim()) {
+        void vscode.window.showErrorMessage(`✕ Documentation generation failed: ${res.stderr}`);
+        return;
+      }
+      const doc = await vscode.workspace.openTextDocument({
+        language: 'markdown',
+        content: res.stdout || res.stderr,
+      });
+      await vscode.window.showTextDocument(doc, vscode.ViewColumn.Beside);
     }),
     vscode.commands.registerCommand('veyll.views.refresh', async () => {
       toolchain = await discoverToolchain(readToolchainConfig());

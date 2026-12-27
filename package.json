@@ -323,6 +323,21 @@
         "icon": "$(pulse)"
       },
       {
+        "command": "veyll.bench",
+        "title": "Veyll: Benchmark Active File",
+        "icon": "$(dashboard)"
+      },
+      {
+        "command": "veyll.audit",
+        "title": "Veyll: Run WCAG 2.1 AA & Determinism Audit",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "veyll.docPreview",
+        "title": "Veyll: Generate Documentation Preview",
+        "icon": "$(book)"
+      },
+      {
         "command": "veyll.runFile",
         "title": "Veyll: Run File",
         "icon": "$(play)"
