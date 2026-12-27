@@ -1,8 +1,144 @@
 import * as crypto from 'node:crypto';
+import * as fs from 'node:fs';
 import * as vscode from 'vscode';
-import { parseTraceInspectJson } from '../debug/traceParser.js';
+import { buildInspectArgs, parseTraceInspectJson } from '../debug/traceParser.js';
 import { runCli, type ToolchainDiscoveryResult } from '../toolchain.js';
 import { buildWebviewCsp } from './csp.js';
+
+export function buildTimelineDagHtml(
+  extensionUri: vscode.Uri,
+  webview: vscode.Webview
+): string {
+  const nonce = crypto.randomBytes(16).toString('base64');
+  const styleUri = webview.asWebviewUri(
+    vscode.Uri.joinPath(extensionUri, 'dist', 'webview', 'webview.css')
+  );
+  const scriptUri = webview.asWebviewUri(
+    vscode.Uri.joinPath(extensionUri, 'dist', 'webview', 'timelineDag.js')
+  );
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="${buildWebviewCsp(webview.cspSource, nonce)}">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="${styleUri}">
+  <title>Veyll Trace · 1:2 Timeline DAG</title>
+</head>
+<body>
+  <div class="header">
+    <div class="title-group">
+      <strong>Veyll Trace · 1:2-Slope Timeline DAG</strong>
+      <span id="trace-status" class="badge badge-cyan" aria-live="polite">● Ready</span>
+      <span id="trace-source" class="mono"></span>
+    </div>
+    <div class="toolbar">
+      <select id="filter-status" class="filter-input" aria-label="Filter timeline nodes by status">
+        <option value="all">All Statuses</option>
+        <option value="Active">● Active</option>
+        <option value="Converged">▲ Converged</option>
+        <option value="Pruned">✕ Pruned</option>
+      </select>
+      <button id="btn-prev-tick" class="secondary" aria-label="Previous tick">◀ Prev</button>
+      <button id="btn-next-tick" class="secondary" aria-label="Next tick">Next ▶</button>
+      <button id="btn-zoom-out" class="secondary" aria-label="Zoom out">−</button>
+      <button id="btn-zoom-reset" class="secondary" aria-label="Reset zoom"><span id="zoom-label">100%</span></button>
+      <button id="btn-zoom-in" class="secondary" aria-label="Zoom in">+</button>
+      <button id="btn-open-trace" class="secondary">Open .vyltrace…</button>
+    </div>
+  </div>
+  <main class="layout" role="main">
+    <div class="card">
+      <h2>Branching Execution (63.43° / 1:2 Slope)</h2>
+      <div class="dag-container">
+        <svg id="dag-svg" class="dag" role="img" aria-label="Veyll branching timeline DAG"></svg>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Tick &amp; BLAKE3 Inspector</h2>
+      <div id="node-inspector" aria-live="polite"></div>
+    </div>
+  </main>
+  <script nonce="${nonce}" src="${scriptUri}"></script>
+</body>
+</html>`;
+}
+
+export async function inspectAndPostTrace(
+  webview: vscode.Webview,
+  getToolchain: () => ToolchainDiscoveryResult,
+  tracePath: string
+): Promise<void> {
+  const tc = getToolchain();
+  if (!tc.veylTrace.path) {
+    void vscode.window.showWarningMessage(
+      '▲ `veyl-trace` is required to inspect .vyltrace files.'
+    );
+    return;
+  }
+
+  const hasIdx = fs.existsSync(`${tracePath}.idx`);
+  const args = buildInspectArgs(tracePath, { indexed: hasIdx });
+  const res = await runCli(tc.veylTrace.path, args);
+  if (res.exitCode !== 0 && !res.stdout) {
+    void vscode.window.showErrorMessage(`✕ Failed to inspect ${tracePath}: ${res.stderr}`);
+    return;
+  }
+
+  const parsed = parseTraceInspectJson(res.stdout);
+  if (!parsed) {
+    void vscode.window.showErrorMessage(
+      `✕ Could not parse veyl-trace JSON output for ${tracePath}.`
+    );
+    return;
+  }
+
+  const nodes: Array<{
+    timelineId: number;
+    tick: number;
+    status: 'Active' | 'Converged' | 'Pruned' | 'Violation';
+    hash: string;
+    values: Record<string, unknown>;
+  }> = [];
+
+  const prunedSet = new Set(parsed.pruned);
+  const convergedSet = new Set(parsed.converged);
+
+  for (const tl of parsed.timelines) {
+    const tlStatus =
+      tl.status === 'Pruned' || prunedSet.has(tl.id)
+        ? 'Pruned'
+        : tl.status === 'Converged' || convergedSet.has(tl.id)
+          ? 'Converged'
+          : 'Active';
+    for (let t = 0; t <= tl.maxTick; t++) {
+      const isSnapshotTick = t === parsed.snapshotTick;
+      nodes.push({
+        timelineId: tl.id,
+        tick: t,
+        status: tlStatus,
+        hash:
+          (isSnapshotTick ? parsed.snapshotHash : tl.finalHash) ??
+          '0x0000000000000000000000000000000000000000000000000000000000000000',
+        values: isSnapshotTick ? parsed.snapshotValues : {},
+      });
+    }
+  }
+
+  await webview.postMessage({
+    type: 'setTrace',
+    payload: {
+      sourceFile: parsed.sourceFile ?? tracePath,
+      activeTimeline: parsed.activeTimeline,
+      activeTick: parsed.activeTick,
+      verified: parsed.verified,
+      nodes,
+      deltas: parsed.deltas,
+      constraintPlanes: [{ tick: 0, label: 'Initial Constraint Plane' }],
+    },
+  });
+}
 
 export class TimelineDagPanel {
   private panel: vscode.WebviewPanel | undefined;
@@ -62,7 +198,7 @@ export class TimelineDagPanel {
       }
     );
 
-    this.panel.webview.html = this.getHtml(this.panel.webview);
+    this.panel.webview.html = buildTimelineDagHtml(this.extensionUri, this.panel.webview);
   }
 
   updateActivePosition(timelineId: number, tick: number): void {
@@ -83,124 +219,9 @@ export class TimelineDagPanel {
 
   async loadTraceFile(tracePath: string): Promise<void> {
     this.show();
-    const tc = this.getToolchain();
-    if (!tc.veylTrace.path) {
-      void vscode.window.showWarningMessage('▲ `veyl-trace` is required to inspect .vyltrace files.');
+    if (!this.panel) {
       return;
     }
-
-    const res = await runCli(tc.veylTrace.path, ['inspect', '--json', tracePath]);
-    if (res.exitCode !== 0 && !res.stdout) {
-      void vscode.window.showErrorMessage(`✕ Failed to inspect ${tracePath}: ${res.stderr}`);
-      return;
-    }
-
-    const parsed = parseTraceInspectJson(res.stdout);
-    if (!parsed) {
-      void vscode.window.showErrorMessage(`✕ Could not parse veyl-trace JSON output for ${tracePath}.`);
-      return;
-    }
-
-    const nodes: Array<{
-      timelineId: number;
-      tick: number;
-      status: 'Active' | 'Converged' | 'Pruned' | 'Violation';
-      hash: string;
-      values: Record<string, unknown>;
-    }> = [];
-
-    const prunedSet = new Set(parsed.pruned);
-    const convergedSet = new Set(parsed.converged);
-
-    for (const tl of parsed.timelines) {
-      const tlStatus =
-        tl.status === 'Pruned' || prunedSet.has(tl.id)
-          ? 'Pruned'
-          : tl.status === 'Converged' || convergedSet.has(tl.id)
-            ? 'Converged'
-            : 'Active';
-      for (let t = 0; t <= tl.maxTick; t++) {
-        const isSnapshotTick = t === parsed.snapshotTick;
-        nodes.push({
-          timelineId: tl.id,
-          tick: t,
-          status: tlStatus,
-          hash:
-            (isSnapshotTick ? parsed.snapshotHash : tl.finalHash) ??
-            '0x0000000000000000000000000000000000000000000000000000000000000000',
-          values: isSnapshotTick ? parsed.snapshotValues : {},
-        });
-      }
-    }
-
-    this.panel?.webview.postMessage({
-      type: 'setTrace',
-      payload: {
-        sourceFile: parsed.sourceFile ?? tracePath,
-        activeTimeline: parsed.activeTimeline,
-        activeTick: parsed.activeTick,
-        verified: parsed.verified,
-        nodes,
-        deltas: parsed.deltas,
-        constraintPlanes: [{ tick: 0, label: 'Initial Constraint Plane' }],
-      },
-    });
-  }
-
-  private getHtml(webview: vscode.Webview): string {
-    const nonce = crypto.randomBytes(16).toString('base64');
-    const styleUri = webview.asWebviewUri(
-      vscode.Uri.joinPath(this.extensionUri, 'dist', 'webview', 'webview.css')
-    );
-    const scriptUri = webview.asWebviewUri(
-      vscode.Uri.joinPath(this.extensionUri, 'dist', 'webview', 'timelineDag.js')
-    );
-
-    return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="${buildWebviewCsp(webview.cspSource, nonce)}">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="${styleUri}">
-  <title>Veyll Trace · 1:2 Timeline DAG</title>
-</head>
-<body>
-  <div class="header">
-    <div class="title-group">
-      <strong>Veyll Trace · 1:2-Slope Timeline DAG</strong>
-      <span id="trace-status" class="badge badge-cyan" aria-live="polite">● Ready</span>
-      <span id="trace-source" class="mono"></span>
-    </div>
-    <div class="toolbar">
-      <select id="filter-status" class="filter-input" aria-label="Filter timeline nodes by status">
-        <option value="all">All Statuses</option>
-        <option value="Active">● Active</option>
-        <option value="Converged">▲ Converged</option>
-        <option value="Pruned">✕ Pruned</option>
-      </select>
-      <button id="btn-prev-tick" class="secondary" aria-label="Previous tick">◀ Prev</button>
-      <button id="btn-next-tick" class="secondary" aria-label="Next tick">Next ▶</button>
-      <button id="btn-zoom-out" class="secondary" aria-label="Zoom out">−</button>
-      <button id="btn-zoom-reset" class="secondary" aria-label="Reset zoom"><span id="zoom-label">100%</span></button>
-      <button id="btn-zoom-in" class="secondary" aria-label="Zoom in">+</button>
-      <button id="btn-open-trace" class="secondary">Open .vyltrace…</button>
-    </div>
-  </div>
-  <main class="layout" role="main">
-    <div class="card">
-      <h2>Branching Execution (63.43° / 1:2 Slope)</h2>
-      <div class="dag-container">
-        <svg id="dag-svg" class="dag" role="img" aria-label="Veyll branching timeline DAG"></svg>
-      </div>
-    </div>
-    <div class="card">
-      <h2>Tick &amp; BLAKE3 Inspector</h2>
-      <div id="node-inspector" aria-live="polite"></div>
-    </div>
-  </main>
-  <script nonce="${nonce}" src="${scriptUri}"></script>
-</body>
-</html>`;
+    await inspectAndPostTrace(this.panel.webview, this.getToolchain, tracePath);
   }
 }
