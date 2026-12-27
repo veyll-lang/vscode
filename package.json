@@ -298,6 +298,11 @@
         "icon": "$(question)"
       },
       {
+        "command": "veyll.formatDocument",
+        "title": "Veyll: Format Document",
+        "icon": "$(wand)"
+      },
+      {
         "command": "veyll.doctor",
         "title": "Veyll: Run Toolchain Doctor",
         "icon": "$(pulse)"
@@ -675,6 +680,21 @@
           "type": "boolean",
           "default": false,
           "description": "Enable Counterexample-Guided Abstraction Refinement (CEGAR) during `veyl check --verify`."
+        },
+        "veyll.editor.semanticTokens.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable semantic token highlighting for Veyll state variables, ticks, and constraints."
+        },
+        "veyll.editor.inlayHints.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show inline temporal inlay hints for quantifiers and reversible transitions."
+        },
+        "veyll.editor.formatOnSave": {
+          "type": "boolean",
+          "default": false,
+          "description": "Automatically format `.vyl` files using `veyl fmt` on save."
         }
       }
     }

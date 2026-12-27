@@ -5,7 +5,15 @@ import {
   runVeylDoctor,
   type ToolchainDiscoveryResult,
 } from './toolchain.js';
-import { VeyllDiagnosticCodeActionProvider, VeyllLspManager } from './lsp/client.js';
+import { VeyllLspManager } from './lsp/client.js';
+import {
+  VEYLL_SEMANTIC_TOKEN_LEGEND,
+  VeyllDocumentSymbolProvider,
+  VeyllEnhancedCodeActionProvider,
+  VeyllHoverProvider,
+  VeyllInlayHintsProvider,
+  VeyllSemanticTokensProvider,
+} from './language/providers.js';
 import { VeyllDocumentFormattingProvider, VeyllTaskProvider } from './tasks/provider.js';
 import {
   VeyllDebugAdapterDescriptorFactory,
@@ -101,6 +109,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   const doctorChannel = vscode.window.createOutputChannel('Veyll Toolchain Doctor');
 
+  const formattingProvider = new VeyllDocumentFormattingProvider(getToolchain);
+
   context.subscriptions.push(
     doctorChannel,
     vscode.window.registerTreeDataProvider('veyll.workspacePackages', packagesProvider),
@@ -111,13 +121,35 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       codeLensProvider
     ),
     vscode.languages.registerCodeActionsProvider(
+      [{ language: 'veyll' }, { pattern: '**/veyl.toml' }],
+      new VeyllEnhancedCodeActionProvider(),
+      {
+        providedCodeActionKinds: [
+          vscode.CodeActionKind.QuickFix,
+          vscode.CodeActionKind.RefactorRewrite,
+        ],
+      }
+    ),
+    vscode.languages.registerDocumentSemanticTokensProvider(
       { language: 'veyll' },
-      new VeyllDiagnosticCodeActionProvider(),
-      { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }
+      new VeyllSemanticTokensProvider(),
+      VEYLL_SEMANTIC_TOKEN_LEGEND
+    ),
+    vscode.languages.registerDocumentSymbolProvider(
+      { language: 'veyll' },
+      new VeyllDocumentSymbolProvider()
+    ),
+    vscode.languages.registerInlayHintsProvider(
+      { language: 'veyll' },
+      new VeyllInlayHintsProvider()
+    ),
+    vscode.languages.registerHoverProvider(
+      { language: 'veyll' },
+      new VeyllHoverProvider()
     ),
     vscode.languages.registerDocumentFormattingEditProvider(
       { language: 'veyll' },
-      new VeyllDocumentFormattingProvider(getToolchain)
+      formattingProvider
     ),
     vscode.tasks.registerTaskProvider(
       VeyllTaskProvider.taskType,
@@ -160,6 +192,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }),
     vscode.commands.registerCommand('veyll.explainDiagnostic', async (code?: string) => {
       await lspManager?.explainDiagnostic(code);
+    }),
+    vscode.commands.registerCommand('veyll.formatDocument', async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor || editor.document.languageId !== 'veyll') {
+        return;
+      }
+      await vscode.commands.executeCommand('editor.action.formatDocument');
     }),
     vscode.commands.registerCommand('veyll.doctor', async () => {
       toolchain = await discoverToolchain(readToolchainConfig());
@@ -257,6 +296,23 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     manifestWatcher.onDidDelete(() => scheduleTreeRefresh('packages')),
     vscode.workspace.onDidOpenTextDocument((doc) => lspManager?.validateManifestDocument(doc)),
     vscode.workspace.onDidChangeTextDocument((e) => lspManager?.validateManifestDocument(e.document)),
+    vscode.workspace.onWillSaveTextDocument((e) => {
+      if (e.document.languageId !== 'veyll') {
+        return;
+      }
+      const formatOnSave = vscode.workspace
+        .getConfiguration('veyll')
+        .get<boolean>('editor.formatOnSave', false);
+      if (formatOnSave) {
+        e.waitUntil(
+          formattingProvider.provideDocumentFormattingEdits(
+            e.document,
+            { tabSize: 2, insertSpaces: true },
+            new vscode.CancellationTokenSource().token
+          )
+        );
+      }
+    }),
     vscode.workspace.onDidSaveTextDocument(async (doc) => {
       lspManager?.validateManifestDocument(doc);
       if (doc.languageId === 'veyll') {
