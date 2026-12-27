@@ -116,6 +116,7 @@ describe('Toolchain & Diagnostics Helpers', () => {
   });
 
   it('discovers local veyl & loom binaries and runs live CLI smoke checks when installed', async function () {
+    this.timeout(10_000);
     const tc = await discoverToolchain();
     if (!tc.veyl.path) {
       this.skip();

@@ -163,6 +163,13 @@ describe('Veyll Trace & DAP Helpers', () => {
       const parsedDiff = parseTraceDiffJson(diffRes.stdout);
       assert.ok(parsedDiff);
       assert.equal(parsedDiff.identical, true);
+
+      const whatIfRes = await runCli(
+        tc.veylTrace.path,
+        buildExplainArgs(tracePath, { whatIf: 'State=5@0', constraint: 'State >= 0' })
+      );
+      assert.equal(whatIfRes.exitCode, 0, whatIfRes.stderr);
+      assert.ok(whatIfRes.stdout.trim().length > 0);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
