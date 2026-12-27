@@ -169,10 +169,22 @@ export function parseVeylTomlMetadata(raw: string): ParsedVeylToml {
   const constraints: ParsedTomlConstraint[] = [];
   const requiredConstraints: ParsedTomlConstraint[] = [];
   const workspaceMembers: string[] = [];
+  let inMembersArray = false;
 
   for (let i = 0; i < lines.length; i++) {
     const line = stripInlineTomlComment(lines[i]);
     if (!line) {
+      continue;
+    }
+    if (inMembersArray) {
+      const itemRe = /"([^"]+)"|'([^']+)'/g;
+      let m: RegExpExecArray | null;
+      while ((m = itemRe.exec(line)) !== null) {
+        workspaceMembers.push(m[1] ?? m[2]);
+      }
+      if (line.includes(']')) {
+        inMembersArray = false;
+      }
       continue;
     }
     const secMatch = line.match(/^\[([^\]]+)\]$/);
@@ -209,6 +221,9 @@ export function parseVeylTomlMetadata(raw: string): ParsedVeylToml {
       let m: RegExpExecArray | null;
       while ((m = itemRe.exec(rawVal)) !== null) {
         workspaceMembers.push(m[1] ?? m[2]);
+      }
+      if (!rawVal.includes(']')) {
+        inMembersArray = true;
       }
     }
   }

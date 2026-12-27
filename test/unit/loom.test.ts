@@ -197,6 +197,12 @@ describe('Loom Parsers & CLI Integration', () => {
     const meta = parseVeylTomlMetadata(wsToml);
     assert.deepEqual(meta.workspaceMembers, ['crates/knot', 'crates/weave']);
 
+    const multiWsToml = '[workspace]\nmembers = [\n  "packages/a",\n  "packages/b",\n]\n';
+    assert.deepEqual(parseVeylTomlMetadata(multiWsToml).workspaceMembers, [
+      'packages/a',
+      'packages/b',
+    ]);
+
     const audit = parseLoomAuditJson(
       JSON.stringify({
         advisories: [{ package: 'old_knot', severity: 'high', title: 'Unsound bound', id: 'VY-001' }],
