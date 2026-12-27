@@ -1,26 +1,7 @@
 import * as crypto from 'node:crypto';
 import * as vscode from 'vscode';
+import { parseTraceInspectJson } from '../debug/traceParser.js';
 import { runCli, type ToolchainDiscoveryResult } from '../toolchain.js';
-
-interface InspectJson {
-  active_tick?: number;
-  active_timeline?: number;
-  source_file?: string;
-  snapshot?: {
-    tick?: number;
-    root_hash?: string;
-    values?: Record<string, unknown>;
-  };
-  timelines?: Array<{
-    id: number;
-    max_tick: number;
-    final_hash?: string;
-    status?: string;
-  }>;
-  verification?: {
-    valid?: boolean;
-  };
-}
 
 export class TimelineDagPanel {
   private panel: vscode.WebviewPanel | undefined;
@@ -104,54 +85,51 @@ export class TimelineDagPanel {
       return;
     }
 
-    try {
-      const parsed = JSON.parse(res.stdout) as InspectJson;
-      const nodes: Array<{
-        timelineId: number;
-        tick: number;
-        status: 'Active' | 'Converged' | 'Pruned' | 'Violation';
-        hash: string;
-        values: Record<string, unknown>;
-      }> = [];
-
-      const timelines = parsed.timelines ?? [{ id: parsed.active_timeline ?? 1, max_tick: parsed.active_tick ?? 0 }];
-      for (const tl of timelines) {
-        const maxT = tl.max_tick ?? 0;
-        for (let t = 0; t <= maxT; t++) {
-          const isSnapshotTick = t === (parsed.snapshot?.tick ?? parsed.active_tick ?? 0);
-          nodes.push({
-            timelineId: tl.id,
-            tick: t,
-            status:
-              tl.status === 'Pruned'
-                ? 'Pruned'
-                : tl.status === 'Converged'
-                  ? 'Converged'
-                  : 'Active',
-            hash:
-              (isSnapshotTick ? parsed.snapshot?.root_hash : tl.final_hash) ??
-              '0x0000000000000000000000000000000000000000000000000000000000000000',
-            values: isSnapshotTick ? (parsed.snapshot?.values ?? {}) : {},
-          });
-        }
-      }
-
-      this.panel?.webview.postMessage({
-        type: 'setTrace',
-        payload: {
-          sourceFile: parsed.source_file ?? tracePath,
-          activeTimeline: parsed.active_timeline ?? 1,
-          activeTick: parsed.active_tick ?? 0,
-          verified: parsed.verification?.valid ?? true,
-          nodes,
-          constraintPlanes: [{ tick: 0, label: 'Initial Constraint Plane' }],
-        },
-      });
-    } catch (err) {
-      void vscode.window.showErrorMessage(
-        `✕ Could not parse veyl-trace JSON output: ${err instanceof Error ? err.message : String(err)}`
-      );
+    const parsed = parseTraceInspectJson(res.stdout);
+    if (!parsed) {
+      void vscode.window.showErrorMessage(`✕ Could not parse veyl-trace JSON output for ${tracePath}.`);
+      return;
     }
+
+    const nodes: Array<{
+      timelineId: number;
+      tick: number;
+      status: 'Active' | 'Converged' | 'Pruned' | 'Violation';
+      hash: string;
+      values: Record<string, unknown>;
+    }> = [];
+
+    for (const tl of parsed.timelines) {
+      for (let t = 0; t <= tl.maxTick; t++) {
+        const isSnapshotTick = t === parsed.snapshotTick;
+        nodes.push({
+          timelineId: tl.id,
+          tick: t,
+          status:
+            tl.status === 'Pruned'
+              ? 'Pruned'
+              : tl.status === 'Converged'
+                ? 'Converged'
+                : 'Active',
+          hash:
+            (isSnapshotTick ? parsed.snapshotHash : tl.finalHash) ??
+            '0x0000000000000000000000000000000000000000000000000000000000000000',
+          values: isSnapshotTick ? parsed.snapshotValues : {},
+        });
+      }
+    }
+
+    this.panel?.webview.postMessage({
+      type: 'setTrace',
+      payload: {
+        sourceFile: parsed.sourceFile ?? tracePath,
+        activeTimeline: parsed.activeTimeline,
+        activeTick: parsed.activeTick,
+        verified: parsed.verified,
+        nodes,
+        constraintPlanes: [{ tick: 0, label: 'Initial Constraint Plane' }],
+      },
+    });
   }
 
   private getHtml(webview: vscode.Webview): string {
