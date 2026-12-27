@@ -6,24 +6,184 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
-  build-and-test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+  changes:
+    name: Detect Changed Paths
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+      docs_only: ${{ steps.filter.outputs.docs_only }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
+      - id: filter
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "package.json")
+          if echo "$CHANGED" | grep -qvE '\.(md|txt)$|^\.github/release\.yml$|^\.github/labeler\.yml$|^\.github/CODEOWNERS$|^\.gitmessage$|^\.gitattributes$'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  static-analysis:
+    name: Typecheck & Lint
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+
+  build-and-budgets:
+    name: Bundle & Size Budgets
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm run build
+      - run: npx mocha --require tsx test/unit/budget.test.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-bundle
+          path: dist/
+          retention-days: 3
+
+  grammar-and-schema:
+    name: Grammars, Schemas & CSP
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx mocha --require tsx test/unit/grammar.test.ts test/unit/schema.test.ts test/unit/manifest.test.ts test/unit/webview.test.ts
+
+  unit-tests-matrix:
+    name: Unit Suite (${{ matrix.os }} · Node ${{ matrix.node }})
+    needs: [static-analysis, build-and-budgets]
+    if: ${{ !cancelled() && needs.static-analysis.result == 'success' && needs.build-and-budgets.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            node: 20
+          - os: ubuntu-latest
+            node: 22
+          - os: macos-latest
+            node: 22
+          - os: windows-latest
+            node: 22
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-bundle
+          path: dist/
       - run: npm run test:unit
+
+  package-vsix:
+    name: Package & Verify VSIX
+    needs: [unit-tests-matrix, grammar-and-schema]
+    if: ${{ !cancelled() && needs.unit-tests-matrix.result == 'success' && needs.grammar-and-schema.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm run package
+      - name: Verify VSIX Size & Checksum
+        shell: bash
+        run: |
+          VSIX=$(ls -1 *.vsix | head -n 1)
+          SIZE=$(wc -c < "$VSIX")
+          echo "Packaged $VSIX ($SIZE bytes)"
+          test "$SIZE" -lt 256000
+          sha256sum "$VSIX" > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-vsix
+          path: |
+            *.vsix
+            SHA256SUMS.txt
+          retention-days: 7
+
+  ci-gate:
+    name: CI Gate
+    needs: [changes, static-analysis, build-and-budgets, grammar-and-schema, unit-tests-matrix, package-vsix]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate DAG Results
+        shell: bash
+        run: |
+          cat << 'EOF' >> "$GITHUB_STEP_SUMMARY"
+          ### CI Branched DAG Summary
+          | Stage | Result |
+          | :--- | :--- |
+          | `changes` (code=${{ needs.changes.outputs.code }}) | ${{ needs.changes.result }} |
+          | `static-analysis` | ${{ needs.static-analysis.result }} |
+          | `build-and-budgets` | ${{ needs.build-and-budgets.result }} |
+          | `grammar-and-schema` | ${{ needs.grammar-and-schema.result }} |
+          | `unit-tests-matrix` | ${{ needs.unit-tests-matrix.result }} |
+          | `package-vsix` | ${{ needs.package-vsix.result }} |
+          EOF
+
+          if [ "${{ needs.changes.outputs.docs_only }}" = "true" ]; then
+            echo "Docs-only change; code stages skipped cleanly."
+            exit 0
+          fi
+
+          for r in \
+            "${{ needs.static-analysis.result }}" \
+            "${{ needs.build-and-budgets.result }}" \
+            "${{ needs.grammar-and-schema.result }}" \
+            "${{ needs.unit-tests-matrix.result }}" \
+            "${{ needs.package-vsix.result }}"; do
+            if [ "$r" != "success" ]; then
+              echo "CI gate failed: stage result was '$r'"
+              exit 1
+            fi
+          done
