@@ -13,7 +13,11 @@ import {
   type SmtTheory,
   type ToolchainDiscoveryResult,
 } from '../toolchain.js';
-import { parseVeyllDiagnostics } from '../tasks/diagnostics.js';
+import {
+  parseVeyllDiagnostics,
+  validateVeylLockText,
+  validateVeylTomlText,
+} from '../tasks/diagnostics.js';
 
 export type LspState = 'stopped' | 'starting' | 'running' | 'error';
 
@@ -357,75 +361,17 @@ export class VeyllLspManager implements vscode.Disposable {
     }
 
     const text = doc.getText();
-    const diagnostics: vscode.Diagnostic[] = [];
-
-    if (isToml) {
-      if (!/^\s*\[package\]\s*$/m.test(text)) {
-        diagnostics.push(
-          new vscode.Diagnostic(
-            new vscode.Range(0, 0, 0, 1),
-            'Missing required [package] table in veyl.toml.',
-            vscode.DiagnosticSeverity.Error
-          )
-        );
-      } else {
-        for (const key of ['name', 'version', 'edition', 'class']) {
-          const re = new RegExp(`^\\s*${key}\\s*=`, 'm');
-          if (!re.test(text)) {
-            diagnostics.push(
-              new vscode.Diagnostic(
-                new vscode.Range(0, 0, 0, 1),
-                `Missing required [package] field '${key}'.`,
-                vscode.DiagnosticSeverity.Warning
-              )
-            );
-          }
-        }
-        const classMatch = text.match(/^\s*class\s*=\s*"([^"]*)"/m);
-        if (classMatch && !['knot', 'strand', 'weave'].includes(classMatch[1])) {
-          const idx = text.indexOf(classMatch[0]);
-          const pos = doc.positionAt(idx);
-          diagnostics.push(
-            new vscode.Diagnostic(
-              new vscode.Range(pos.line, 0, pos.line, classMatch[0].length),
-              `Invalid Loom package class '${classMatch[1]}'. Expected "knot", "strand", or "weave".`,
-              vscode.DiagnosticSeverity.Error
-            )
-          );
-        }
-      }
-    } else if (isLock) {
-      if (!/^\s*version\s*=\s*1\b/m.test(text)) {
-        diagnostics.push(
-          new vscode.Diagnostic(
-            new vscode.Range(0, 0, 0, 1),
-            'Expected `version = 1` in veyl.lock.',
-            vscode.DiagnosticSeverity.Error
-          )
-        );
-      }
-      if (!/^\s*root_package\s*=/m.test(text)) {
-        diagnostics.push(
-          new vscode.Diagnostic(
-            new vscode.Range(0, 0, 0, 1),
-            'Missing `root_package` in veyl.lock.',
-            vscode.DiagnosticSeverity.Warning
-          )
-        );
-      }
-      const checksumMatch = text.match(/^\s*root_checksum\s*=\s*"([^"]*)"/m);
-      if (checksumMatch && !/^0x[0-9a-fA-F]{64}$/.test(checksumMatch[1])) {
-        const idx = text.indexOf(checksumMatch[0]);
-        const pos = doc.positionAt(idx);
-        diagnostics.push(
-          new vscode.Diagnostic(
-            new vscode.Range(pos.line, 0, pos.line, checksumMatch[0].length),
-            'Invalid `root_checksum` in veyl.lock (expected 64-hex-digit BLAKE3 digest prefixed with 0x).',
-            vscode.DiagnosticSeverity.Error
-          )
-        );
-      }
-    }
+    const issues = isToml ? validateVeylTomlText(text) : validateVeylLockText(text);
+    const diagnostics = issues.map(
+      (issue) =>
+        new vscode.Diagnostic(
+          new vscode.Range(issue.line, 0, issue.line, Math.max(1, issue.length)),
+          issue.message,
+          issue.severity === 'warning'
+            ? vscode.DiagnosticSeverity.Warning
+            : vscode.DiagnosticSeverity.Error
+        )
+    );
 
     this.manifestDiagnostics.set(doc.uri, diagnostics);
   }

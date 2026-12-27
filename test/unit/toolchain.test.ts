@@ -9,7 +9,12 @@ import {
   parseVeylDoctorReport,
   runCli,
 } from '../../src/toolchain.js';
-import { parseVeyllDiagnostics } from '../../src/tasks/diagnostics.js';
+import {
+  parseVeyllDiagnostics,
+  stripAnsi,
+  validateVeylLockText,
+  validateVeylTomlText,
+} from '../../src/tasks/diagnostics.js';
 
 describe('Toolchain & Diagnostics Helpers', () => {
   it('parses semantic versions from CLI output', () => {
@@ -125,5 +130,37 @@ describe('Toolchain & Diagnostics Helpers', () => {
     const sampleFile = path.resolve('test/fixtures/sample-pkg/src/main.vyl');
     const checkRes = await runCli(tc.veyl.path, ['check', '--verify', sampleFile]);
     assert.equal(checkRes.exitCode, 0);
+  });
+
+  it('strips ANSI codes and parses paths with spaces in diagnostics', () => {
+    const colored = [
+      '\x1B[31merror[E003]\x1B[0m: Constraint violated',
+      '  --> C:\\Users\\Dev User\\my project\\main.vyl:12:4',
+    ].join('\n');
+
+    assert.equal(stripAnsi('\x1B[32mok\x1B[0m'), 'ok');
+    const diags = parseVeyllDiagnostics(colored);
+    assert.equal(diags.length, 1);
+    assert.deepEqual(diags[0], {
+      severity: 'error',
+      code: 'E003',
+      message: 'Constraint violated',
+      file: 'C:\\Users\\Dev User\\my project\\main.vyl',
+      line: 12,
+      column: 4,
+    });
+  });
+
+  it('validates veyl.toml and veyl.lock text accurately', () => {
+    const validToml = '[package]\nname = "demo"\nversion = "0.1.0"\nedition = "2026"\nclass = "knot"\n';
+    assert.equal(validateVeylTomlText(validToml).length, 0);
+
+    const badToml = '[package]\nname = "demo"\nversion = "bad"\nedition = "2025"\nclass = "rope"\n';
+    const tomlIssues = validateVeylTomlText(badToml);
+    assert.equal(tomlIssues.length, 3);
+
+    const badLock = 'version = 2\nroot_checksum = "0x1234"\n';
+    const lockIssues = validateVeylLockText(badLock);
+    assert.equal(lockIssues.length, 3);
   });
 });
