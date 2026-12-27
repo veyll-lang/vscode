@@ -4,6 +4,19 @@ All notable changes to **Veyll for Visual Studio Code** (`veyll-lang.veyll`) are
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-27
+
+### Added
+- Added Marketplace `galleryBanner`, split Activity Bar containers (`veyll-explorer`, `veyll-trace`, `veyll-loom`), and branded Webview tab icons for `TimelineDagPanel` and `ProofInspectorPanel`.
+- Added Marketplace-compliant `MARKETPLACE.md` and incorporated README brand banners, architecture diagrams, badges, and footers.
+
+### Changed
+- Enabled OIDC Trusted Publishing (`--oidc`) for VS Code Marketplace in `release.yml`.
+- Updated GitHub Actions (`actions/checkout` v7, `actions/setup-node` v7) and npm dependencies (`vscode-languageclient` 12.0.0, `esbuild` 0.28.2, `@vscode/test-electron` 4.0.0, `@vscode/vsce` 4.1.1).
+
+### Fixed
+- Replaced `innerHTML` sinks in the Timeline DAG Webview (`src/views/webviewAssets/timelineDag.ts`) with safe DOM construction (`createElementNS`, `createElement`, `textContent`, `replaceChildren`) to resolve CodeQL client-side XSS alerts.
+
 ## [1.0.0] - 2026-12-27
 
 ### Added
