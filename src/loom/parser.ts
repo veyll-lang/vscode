@@ -1,3 +1,5 @@
+import { stripAnsi } from '../tasks/diagnostics.js';
+
 export type LoomPackageClass = 'knot' | 'strand' | 'weave';
 
 export interface ParsedLoomPackageNode {
@@ -58,7 +60,7 @@ function basePkgName(key: string): string {
 
 export function parseLoomTreeJson(raw: string): ParsedLoomTree | undefined {
   try {
-    const parsed = JSON.parse(raw) as {
+    const parsed = JSON.parse(stripAnsi(raw)) as {
       root_package?: string;
       root_checksum?: string;
       packages?: Record<
@@ -119,6 +121,22 @@ export function parseLoomTreeJson(raw: string): ParsedLoomTree | undefined {
   }
 }
 
+function stripInlineTomlComment(line: string): string {
+  let inSingle = false;
+  let inDouble = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === "'" && !inDouble) {
+      inSingle = !inSingle;
+    } else if (ch === '"' && !inSingle && line[i - 1] !== '\\') {
+      inDouble = !inDouble;
+    } else if (ch === '#' && !inSingle && !inDouble) {
+      return line.slice(0, i).trim();
+    }
+  }
+  return line.trim();
+}
+
 export function parseVeylTomlMetadata(raw: string): ParsedVeylToml {
   const lines = raw.split(/\r?\n/);
   let currentSection = '';
@@ -131,8 +149,8 @@ export function parseVeylTomlMetadata(raw: string): ParsedVeylToml {
   const requiredConstraints: ParsedTomlConstraint[] = [];
 
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line || line.startsWith('#')) {
+    const line = stripInlineTomlComment(lines[i]);
+    if (!line) {
       continue;
     }
     const secMatch = line.match(/^\[([^\]]+)\]$/);
@@ -140,12 +158,18 @@ export function parseVeylTomlMetadata(raw: string): ParsedVeylToml {
       currentSection = secMatch[1].trim();
       continue;
     }
-    const kvMatch = line.match(/^([A-Za-z0-9_.-]+)\s*=\s*(.+)$/);
+    const kvMatch = line.match(/^([A-Za-z0-9_./@-]+)\s*=\s*(.+)$/);
     if (!kvMatch) {
       continue;
     }
     const key = kvMatch[1];
-    const val = kvMatch[2].replace(/^["']|["']$/g, '').trim();
+    const rawVal = kvMatch[2].trim();
+    let val = rawVal.replace(/^["']|["']$/g, '').trim();
+    if (rawVal.startsWith('{')) {
+      const verMatch = rawVal.match(/version\s*=\s*"([^"]+)"/);
+      const pathMatch = rawVal.match(/path\s*=\s*"([^"]+)"/);
+      val = verMatch?.[1] ?? (pathMatch ? `path:${pathMatch[1]}` : rawVal);
+    }
 
     if (currentSection === 'package') {
       if (key === 'name') name = val;
@@ -195,7 +219,7 @@ export function extractConstraintsFromSource(text: string): ExtractedSourceConst
 
 export function parseLoomVerifyJson(raw: string): ParsedLoomVerify | undefined {
   try {
-    const parsed = JSON.parse(raw) as {
+    const parsed = JSON.parse(stripAnsi(raw)) as {
       status?: string;
       root_checksum?: string;
       verified_packages?: number;

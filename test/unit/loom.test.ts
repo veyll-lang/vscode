@@ -169,4 +169,27 @@ describe('Loom Parsers & CLI Integration', () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('handles scoped packages, inline TOML tables, trailing comments, and ANSI JSON', () => {
+    const rawToml = [
+      '[package]',
+      'name = "@org/ledger" # inline comment',
+      'version = "1.0.0"',
+      'edition = "2026"',
+      'class = "strand"',
+      '',
+      '[dependencies]',
+      'local_knot = { path = "../knot", version = "^0.4.0" } # local dep',
+    ].join('\n');
+
+    const meta = parseVeylTomlMetadata(rawToml);
+    assert.equal(meta.name, '@org/ledger');
+    assert.equal(meta.dependencies[0].name, 'local_knot');
+    assert.equal(meta.dependencies[0].spec, '^0.4.0');
+
+    const ansiTree = '\x1B[32m' + JSON.stringify({ root_package: '@org/ledger@1.0.0', packages: {} }) + '\x1B[0m';
+    const tree = parseLoomTreeJson(ansiTree);
+    assert.ok(tree);
+    assert.equal(tree.rootPackage, '@org/ledger@1.0.0');
+  });
 });
