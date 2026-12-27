@@ -18,6 +18,8 @@ assets/readme/
 *.vyltrace.idx
 ROADMAP.md
 PATCHES.md
+README.md
+MARKETPLACE.md
 **/*.map
 **/*.ts
 !dist/**

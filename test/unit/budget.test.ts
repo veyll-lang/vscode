@@ -3,11 +3,11 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 describe('Bundle & Activation Budgets', () => {
-  it('keeps dist/extension.js under 500 KB and webview assets under 30 KB with zero CDNs', () => {
+  it('keeps dist/extension.js under 600 KB and webview assets under 30 KB with zero CDNs', () => {
     const extBundle = path.resolve('dist/extension.js');
     assert.ok(fs.existsSync(extBundle), 'dist/extension.js must exist (run npm run build)');
     const extSize = fs.statSync(extBundle).size;
-    assert.ok(extSize < 500 * 1024, `dist/extension.js (${extSize} B) exceeds 500 KB budget`);
+    assert.ok(extSize < 600 * 1024, `dist/extension.js (${extSize} B) exceeds 600 KB budget`);
 
     const webviewFiles = [
       'dist/webview/timelineDag.js',

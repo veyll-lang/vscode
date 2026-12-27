@@ -224,7 +224,7 @@ vscode/
 ## Offline-First, Security, Accessibility & Troubleshooting
 
 - **Strict Offline CSP:** Every Webview (`TimelineDagPanel`, `VeyllTraceEditorProvider`, `ProofInspectorPanel`) enforces `default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-...'` with zero external CDN requests and `< 30 KB` local webview assets.
-- **Performance & Bundle Budgets:** Enforces lazy `activationEvents` (never `*`) and keeps the production `dist/extension.js` bundle under `500 KB`.
+- **Performance & Bundle Budgets:** Enforces lazy `activationEvents` (never `*`) and keeps the production `dist/extension.js` bundle under `600 KB`.
 - **Toolchain Not Found:** Run `Veyll: Run Toolchain Doctor` from the Command Palette or Status Bar quick menu, or set `veyll.toolchain.veylPath`, `veyll.toolchain.veyltracePath`, and `veyll.toolchain.loomPath` explicitly.
 - **LSP Stopped After Repeated Crashes:** Inspect the **Veyll Language Server** output channel, resolve the underlying toolchain error, and run `Veyll: Restart Language Server`.
 

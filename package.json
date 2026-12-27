@@ -35,7 +35,7 @@
     "Visualization"
   ],
   "engines": {
-    "vscode": "^1.90.0"
+    "vscode": "^1.91.0"
   },
   "activationEvents": [
     "onLanguage:veyll",
@@ -53,7 +53,7 @@
     "test:unit": "mocha --require tsx test/unit/**/*.test.ts",
     "test:integration": "node dist-test/test/integration/runTest.js",
     "test": "npm run typecheck && npm run lint && npm run build && npm run test:unit",
-    "package": "npx @vscode/vsce package",
+    "package": "npx @vscode/vsce package --readme-path MARKETPLACE.md",
     "vscode:prepublish": "npm run build"
   },
   "contributes": {
@@ -820,17 +820,17 @@
     }
   },
   "dependencies": {
-    "vscode-languageclient": "^9.0.1"
+    "vscode-languageclient": "^12.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.18.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "^22.10.5",
-    "@types/vscode": "^1.90.0",
+    "@types/vscode": "^1.91.0",
     "@vscode/test-electron": "^4.0.0",
-    "@vscode/vsce": "^3.2.2",
+    "@vscode/vsce": "^4.1.1",
     "ajv": "^8.17.1",
-    "esbuild": "^0.24.2",
+    "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "mocha": "^11.1.0",
     "tsx": "^4.19.2",

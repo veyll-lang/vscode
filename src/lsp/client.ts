@@ -5,7 +5,7 @@ import {
   ServerOptions,
   Trace,
   TransportKind,
-} from 'vscode-languageclient/node.js';
+} from 'vscode-languageclient/node';
 import {
   buildCheckVerifyArgs,
   runCli,
@@ -27,13 +27,13 @@ export class VeyllLspManager implements vscode.Disposable {
   private recentStartTimes: number[] = [];
   private readonly stateEmitter = new vscode.EventEmitter<LspState>();
   public readonly onDidChangeState = this.stateEmitter.event;
-  private readonly outputChannel: vscode.OutputChannel;
+  private readonly outputChannel: vscode.LogOutputChannel;
   private readonly explainChannel: vscode.OutputChannel;
   private readonly manifestDiagnostics: vscode.DiagnosticCollection;
   private readonly checkDiagnostics: vscode.DiagnosticCollection;
 
   constructor(private readonly getToolchain: () => ToolchainDiscoveryResult) {
-    this.outputChannel = vscode.window.createOutputChannel('Veyll Language Server');
+    this.outputChannel = vscode.window.createOutputChannel('Veyll Language Server', { log: true });
     this.explainChannel = vscode.window.createOutputChannel('Veyll Diagnostic Explain');
     this.manifestDiagnostics = vscode.languages.createDiagnosticCollection('veyll-manifest');
     this.checkDiagnostics = vscode.languages.createDiagnosticCollection('veyll-check');
