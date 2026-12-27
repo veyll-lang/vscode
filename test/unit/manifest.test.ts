@@ -48,6 +48,9 @@ describe('Extension Manifest (package.json)', () => {
       'veyll.check.smtBackend',
       'veyll.check.theory',
       'veyll.check.cegar',
+      'veyll.editor.semanticTokens.enable',
+      'veyll.editor.inlayHints.enable',
+      'veyll.editor.formatOnSave',
     ]) {
       assert.ok(props.includes(key), `Missing setting ${key}`);
     }
@@ -62,6 +65,7 @@ describe('Extension Manifest (package.json)', () => {
       'veyll.emitSmt2',
       'veyll.explainDiagnostic',
       'veyll.doctor',
+      'veyll.formatDocument',
       'veyll.loom.init',
       'veyll.loom.add',
       'veyll.loom.remove',
