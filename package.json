@@ -107,6 +107,23 @@
         "path": "./snippets/veyll.code-snippets"
       }
     ],
+    "keybindings": [
+      {
+        "command": "veyll.checkVerify",
+        "key": "shift+alt+v",
+        "when": "editorLangId == 'veyll'"
+      },
+      {
+        "command": "veyll.trace.openTimelineDag",
+        "key": "shift+alt+t",
+        "when": "editorLangId == 'veyll' || resourceExtname == '.vyltrace'"
+      },
+      {
+        "command": "veyll.trace.stepBackward",
+        "key": "shift+alt+b",
+        "when": "inDebugMode && debugType == 'veyltrace'"
+      }
+    ],
     "iconThemes": [
       {
         "id": "veyll-file-icons",
