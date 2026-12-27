@@ -10,11 +10,15 @@ interface ProofPayload {
   packageClass: string;
   rootChecksum: string;
   verifyStatus: string;
-  exportedConstraints: Array<{ name: string; expr: string }>;
+  metaProofsSummary?: string;
+  exportedConstraints: Array<{ name: string; expr: string; kind?: 'exported' | 'required' }>;
   packages: Array<{ name: string; version: string; class: string; checksum: string }>;
 }
 
 const vscode = acquireVsCodeApi();
+
+let lastPayload: ProofPayload | undefined;
+let filterQuery = '';
 
 function escapeHtml(raw: string): string {
   return raw
@@ -38,40 +42,86 @@ function render(data: ProofPayload): void {
   statusBadge.className = `badge ${isVerified ? 'badge-valid' : 'badge-warn'}`;
   statusBadge.textContent = isVerified ? '● Proofs & BLAKE3 Verified' : `▲ ${data.verifyStatus}`;
 
+  const copyBtn = data.rootChecksum
+    ? ' <button id="btn-copy-root" class="secondary btn-inline">Copy</button>'
+    : '';
+  const metaRow = data.metaProofsSummary
+    ? `<tr><th>META/proofs.json</th><td class="mono">${escapeHtml(data.metaProofsSummary)}</td></tr>`
+    : '';
+
   pkgMeta.innerHTML = `
     <tr><th>Package</th><td class="mono">${escapeHtml(data.packageName)}@${escapeHtml(data.packageVersion)}</td></tr>
     <tr><th>Loom Class</th><td><span class="badge badge-indigo">${escapeHtml(data.packageClass)}</span></td></tr>
-    <tr><th>Root BLAKE3</th><td class="mono">${escapeHtml(data.rootChecksum || 'Not locked yet')}</td></tr>
+    <tr><th>Root BLAKE3</th><td class="mono">${escapeHtml(data.rootChecksum || 'Not locked yet')}${copyBtn}</td></tr>
+    ${metaRow}
   `;
 
+  document.getElementById('btn-copy-root')?.addEventListener('click', () => {
+    if (data.rootChecksum) {
+      vscode.postMessage({ type: 'copyRootChecksum', checksum: data.rootChecksum });
+    }
+  });
+
+  const q = filterQuery.trim().toLowerCase();
+  const filteredConstraints = q
+    ? data.exportedConstraints.filter(
+        (c) => c.name.toLowerCase().includes(q) || c.expr.toLowerCase().includes(q)
+      )
+    : data.exportedConstraints;
+
   constraintsBody.innerHTML =
-    data.exportedConstraints.length > 0
-      ? data.exportedConstraints
-          .map(
-            (c) =>
-              `<tr><td class="mono">● ${escapeHtml(c.name)}</td><td class="mono">${escapeHtml(c.expr)}</td></tr>`
-          )
+    filteredConstraints.length > 0
+      ? filteredConstraints
+          .map((c) => {
+            const isReq = c.kind === 'required';
+            const badge = isReq
+              ? '<span class="status-warn">▲</span>'
+              : '<span class="status-valid">●</span>';
+            return `<tr><td class="mono">${badge} ${escapeHtml(c.name)}</td><td class="mono">${escapeHtml(c.expr)}</td></tr>`;
+          })
           .join('')
-      : '<tr><td colspan="2">No constraints declared in veyl.toml or .vyl sources.</td></tr>';
+      : '<tr><td colspan="2">No matching constraints.</td></tr>';
+
+  const filteredDeps = q
+    ? data.packages.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.class.toLowerCase().includes(q) ||
+          p.checksum.toLowerCase().includes(q)
+      )
+    : data.packages;
 
   depsBody.innerHTML =
-    data.packages.length > 0
-      ? data.packages
+    filteredDeps.length > 0
+      ? filteredDeps
           .map(
             (p) =>
               `<tr><td class="mono">${escapeHtml(p.name)}@${escapeHtml(p.version)}</td><td>${escapeHtml(p.class)}</td><td class="mono">${escapeHtml(p.checksum)}</td></tr>`
           )
           .join('')
-      : '<tr><td colspan="3">Zero external locked dependencies.</td></tr>';
+      : '<tr><td colspan="3">Zero matching locked dependencies.</td></tr>';
 }
 
 window.addEventListener('message', (event: MessageEvent) => {
   const msg = event.data as { type?: string; payload?: ProofPayload };
   if (msg.type === 'setProofData' && msg.payload) {
-    render(msg.payload);
+    lastPayload = msg.payload;
+    render(lastPayload);
   }
 });
 
 document.getElementById('btn-refresh-proofs')?.addEventListener('click', () => {
   vscode.postMessage({ type: 'refresh' });
+});
+document.getElementById('btn-run-lock')?.addEventListener('click', () => {
+  vscode.postMessage({ type: 'runCommand', command: 'veyll.loom.lock' });
+});
+document.getElementById('btn-run-verify')?.addEventListener('click', () => {
+  vscode.postMessage({ type: 'runCommand', command: 'veyll.loom.verify' });
+});
+document.getElementById('proof-filter')?.addEventListener('input', (ev) => {
+  filterQuery = (ev.target as HTMLInputElement).value;
+  if (lastPayload) {
+    render(lastPayload);
+  }
 });

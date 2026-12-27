@@ -36,11 +36,19 @@ export class ProofInspectorPanel {
       this.panel.onDidDispose(() => {
         this.panel = undefined;
       });
-      this.panel.webview.onDidReceiveMessage(async (msg: { type?: string }) => {
-        if (msg.type === 'refresh') {
-          await this.refreshData();
+      this.panel.webview.onDidReceiveMessage(
+        async (msg: { type?: string; checksum?: string; command?: string }) => {
+          if (msg.type === 'refresh') {
+            await this.refreshData();
+          } else if (msg.type === 'copyRootChecksum' && msg.checksum) {
+            await vscode.env.clipboard.writeText(msg.checksum);
+            void vscode.window.showInformationMessage('● Copied root BLAKE3 checksum to clipboard.');
+          } else if (msg.type === 'runCommand' && msg.command) {
+            await vscode.commands.executeCommand(msg.command);
+            await this.refreshData();
+          }
         }
-      });
+      );
       this.panel.webview.html = this.getHtml(this.panel.webview);
     } else {
       this.panel.reveal(vscode.ViewColumn.Beside);
@@ -57,7 +65,11 @@ export class ProofInspectorPanel {
     let packageName = path.basename(this.lastDir);
     let packageVersion = '0.1.0';
     let packageClass = 'weave';
-    const exportedConstraints: Array<{ name: string; expr: string }> = [];
+    const exportedConstraints: Array<{
+      name: string;
+      expr: string;
+      kind: 'exported' | 'required';
+    }> = [];
 
     const tomlPath = path.join(this.lastDir, 'veyl.toml');
     if (fs.existsSync(tomlPath)) {
@@ -66,10 +78,25 @@ export class ProofInspectorPanel {
       packageVersion = meta.version ?? packageVersion;
       packageClass = meta.pkgClass ?? packageClass;
       for (const c of meta.constraints) {
-        exportedConstraints.push({ name: c.name, expr: c.expr });
+        exportedConstraints.push({ name: c.name, expr: c.expr, kind: 'exported' });
       }
       for (const c of meta.requiredConstraints) {
-        exportedConstraints.push({ name: `▲ ${c.name} (required)`, expr: c.expr });
+        exportedConstraints.push({ name: `${c.name} (required)`, expr: c.expr, kind: 'required' });
+      }
+    }
+
+    let metaProofsSummary: string | undefined;
+    const metaProofsPath = path.join(this.lastDir, 'META', 'proofs.json');
+    if (fs.existsSync(metaProofsPath)) {
+      try {
+        const rawProofs = JSON.parse(fs.readFileSync(metaProofsPath, 'utf8')) as {
+          proofs?: unknown[];
+          status?: string;
+        };
+        const count = Array.isArray(rawProofs.proofs) ? rawProofs.proofs.length : 0;
+        metaProofsSummary = `${count} proof attestation(s) · ${rawProofs.status ?? 'present'}`;
+      } catch {
+        metaProofsSummary = 'META/proofs.json present';
       }
     }
 
@@ -124,6 +151,7 @@ export class ProofInspectorPanel {
         packageClass,
         rootChecksum,
         verifyStatus,
+        metaProofsSummary,
         exportedConstraints,
         packages,
       },
@@ -155,7 +183,10 @@ export class ProofInspectorPanel {
       <span id="verify-badge" class="badge badge-valid" aria-live="polite">● Ready</span>
     </div>
     <div class="toolbar">
-      <button id="btn-refresh-proofs" class="secondary">Re-Verify Proofs</button>
+      <input id="proof-filter" class="filter-input" type="search" placeholder="Filter constraints or deps…" aria-label="Filter constraints or dependencies">
+      <button id="btn-run-lock" class="secondary">Lock</button>
+      <button id="btn-run-verify" class="secondary">Verify Proofs</button>
+      <button id="btn-refresh-proofs" class="secondary">Refresh</button>
     </div>
   </div>
   <main role="main">
