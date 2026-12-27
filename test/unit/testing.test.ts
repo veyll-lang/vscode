@@ -1,4 +1,6 @@
 import * as assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import {
   discoverVeyllTestBlocks,
@@ -69,7 +71,12 @@ describe('Veyll TestController & Audit Helpers', () => {
     );
     assert.equal(auditRes.exitCode, 0, auditRes.stderr);
 
-    const docRes = await runCli(tc.veyl.path, ['doc', '--format', 'md', sampleFile]);
-    assert.equal(docRes.exitCode, 0, docRes.stderr);
+    const tmpDoc = path.join(os.tmpdir(), `veyll-doc-${Date.now()}.md`);
+    try {
+      const docRes = await runCli(tc.veyl.path, ['doc', '--format', 'md', '--out', tmpDoc, sampleFile]);
+      assert.equal(docRes.exitCode, 0, docRes.stderr);
+    } finally {
+      fs.rmSync(tmpDoc, { force: true });
+    }
   });
 });
