@@ -1,13 +1,211 @@
 # Changelog
 
-## 1.0.0
+All notable changes to **Veyll for Visual Studio Code** (`veyll-lang.veyll`) are documented in this file.
 
-- Initial release of **Veyll for Visual Studio Code** (`veyll-lang.veyll`).
-- Added `.vyl` and `veyl.toml` / `veyl.lock` TextMate grammars, snippets, schemas, and official **Veyll Icons** theme.
-- Integrated `veyl lsp --stdio` Language Server with state tracking, restart-loop protection, `veyl check --verify` SMT options (`smtBackend`, `theory`, `cegar`), `emitSmt2`, `explainDiagnostic` Quick Fixes, comment/string-aware semantic token highlighting, document symbols/breadcrumbs, temporal inlay hints (`forall` / `exists` / `~>`), keyword hover docs, and `veyl.toml` Quick Fixes.
-- Added `veylc` discovery, `veyl doctor --json` + `loom doctor --json` diagnostics, multi-root `veyll` TaskProvider (`run`, `check`, `test`, `fmt`, `build`, `bench`, `doctor`, `lock`, `install`, `verify`, `pack`), `veyl fmt` document formatting, and format-on-save (`veyll.editor.formatOnSave`).
-- Integrated `veyl-trace dap --stdio` temporal debugger with session event tracking, reverse-step/jump/branch/record/verify/query/export/what-if/diff/index commands, `.vyltrace` / `.vyltrace.zst` custom read-only editor (`veyll.traceEditor`) with debug-session sync, `.vyltrace.idx` hash-verified checkpoint indexing (`--indexed --verify-hash`), and offline 1:2-slope (`63.43°`) Timeline DAG Webview with branch fork connectors, zoom, status filters, keyboard navigation, state deltas, and dismissible causality highlights.
-- Integrated `loom` package manager multi-root Sidebar views (with multi-line `[workspace]` members, cross-root constraint scanning, diamond dependency indicators, and context actions), CodeLens (`veyl.toml` `[package]` / `[dependencies]` / `[workspace]` & `.vyl` constraints), CLI commands (`init`, `add`, `remove`, `update`, `why`, `search`, `lock`, `install`, `check`, `compat` with `●`/`▲`/`✕` verdicts, `verify`, `audit` Problems diagnostics, `sbom` CycloneDX/SPDX export, `tlog`, `lockWorkspace`, `verifyWorkspace`, `publish --dry-run`), and offline Proof & Dependency Inspector Webview with search filtering, clipboard copy, `loom-tlog` checkpoint, and `META/proofs.json` summary.
-- Added native VS Code `TestController` (`Veyll Tests`) for discovering and running `test` blocks via `veyl test`, plus `veyll.bench`, `veyll.audit` (WCAG 2.1 AA & determinism audit), `veyll.docPreview` (`veyl doc --format md`), default keyboard shortcuts (`Shift+Alt+V/T/B`), and cross-OS GitHub Actions CI (`ubuntu-latest`, `macos-latest`, `windows-latest`).
-- Enforced shared zero-CDN Content Security Policy (`default-src 'none'`), High-Contrast borders, keyboard `:focus-visible` outlines, and `aria-live` status regions across all Webviews.
-- Hardened ANSI diagnostic/version sanitization, scoped `@org/pkg` & inline-table manifest parsing, `veyl.toml`/`veyl.lock` validation, debounced workspace watchers, and VSIX packaging hygiene.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - 2026-12-27
+
+### Added
+- Added bundle and activation budget tests (`< 500 KB` extension bundle, `< 30 KB` webviews, zero external CDNs, and lazy activation).
+- Added default keyboard shortcuts (`Shift+Alt+V`, `Shift+Alt+T`, `Shift+Alt+B`).
+- Completed publication-grade Marketplace `README.md` with settings, keyboard shortcuts, and troubleshooting guides.
+- Added repository `.github/` automation (`CODEOWNERS`, `dependabot.yml`, `release.yml` release-notes configuration, `labeler.yml`, `codeql.yml`, and `vsix-preview.yml`).
+
+### Changed
+- Rewrote CI (`ci.yml`) and Release (`release.yml`) workflows as multi-stage branched DAG pipelines with checksum verification and dual-registry (VS Code Marketplace and Open VSX) publishing.
+
+### Fixed
+- Fixed live `veyl doc` CLI test to write output to a temporary directory instead of leaving untracked files in test fixtures.
+
+## [0.9.0] - 2026-12-27
+
+### Added
+- Added pure test block discovery, test output, and audit parsers (`src/testing/testParser.ts`).
+- Added native VS Code `VeyllTestController` (`Veyll Tests`) for discovering and running `test` blocks via `veyl test`.
+- Added `veyll.bench`, `veyll.audit` (WCAG 2.1 AA and determinism checks), and `veyll.docPreview` (`veyl doc --format md`).
+- Expanded GitHub Actions CI matrix across `ubuntu-latest`, `macos-latest`, and `windows-latest`, along with unit and live CLI tests for test discovery, `bench`, `audit`, and `doc`.
+
+## [0.8.3] - 2026-12-27
+
+### Changed
+- Completed changelog and VSIX packaging verification pass.
+
+## [0.8.2] - 2026-12-27
+
+### Fixed
+- Fixed `parseVeylTomlMetadata` to support multi-line `[workspace] members = [ ... ]` arrays.
+
+## [0.8.1] - 2026-12-27
+
+### Fixed
+- Fixed `ExportedConstraintsProvider` to scan constraints across all workspace roots and added `[workspace]` CodeLens actions.
+
+## [0.8.0] - 2026-12-27
+
+### Added
+- Added pure audit, compat (`●`/`▲`/`✕`), SBOM, and `[workspace] members` parsers.
+- Added multi-root `WorkspacePackagesProvider` support and `loom-tlog` checkpoint display in the Proof Inspector.
+- Added `veyll.loom.audit` (with Problems panel diagnostics), `veyll.loom.sbom` (CycloneDX/SPDX export), `veyll.loom.tlog`, `veyll.loom.lockWorkspace`, `veyll.loom.verifyWorkspace`, and unit plus live CLI tests.
+
+## [0.7.3] - 2026-12-27
+
+### Changed
+- Completed changelog and VSIX packaging verification pass.
+
+## [0.7.2] - 2026-12-27
+
+### Added
+- Added live `veyl-trace explain --what-if` smoke check and stabilized CLI test timeouts.
+
+## [0.7.1] - 2026-12-27
+
+### Changed
+- Enabled `--verify-hash` alongside `--indexed` inspection.
+- Shared `handleTimelineWebviewMessage` so custom editor node clicks synchronize with active debug sessions.
+- Added `.vyltrace` explorer context menu entries.
+
+## [0.7.0] - 2026-12-27
+
+### Added
+- Added trace diff, checkpoint index, and indexed inspect helpers (`buildDiffArgs`, `buildIndexArgs`, `buildInspectArgs`, `parseTraceDiffJson`).
+- Added custom read-only editor (`veyll.traceEditor`) for `*.vyltrace` and `*.vyltrace.zst` bundles.
+- Added `veyll.trace.whatIf`, `veyll.trace.diff`, `veyll.trace.buildIndex`, automatic `--indexed` inspection, and unit plus live CLI tests.
+
+## [0.6.3] - 2026-12-27
+
+### Changed
+- Completed changelog and VSIX packaging verification pass.
+
+## [0.6.2] - 2026-12-27
+
+### Changed
+- Removed superseded `VeyllDiagnosticCodeActionProvider` from `src/lsp/client.ts` and added a line-bounds guard.
+
+## [0.6.1] - 2026-12-27
+
+### Fixed
+- Fixed language analyzer (`maskCommentsAndStrings`) to ignore comments and string literals in semantic tokens and inlay hints.
+- Added `exists` `: Tick` inlay hints and stabilized the live `loom` test timeout.
+
+## [0.6.0] - 2026-12-27
+
+### Added
+- Added pure `src/language/analyzer.ts` and wired `VeyllSemanticTokensProvider`, `VeyllDocumentSymbolProvider`, `VeyllInlayHintsProvider`, `VeyllHoverProvider` (with keyword documentation and clickable `explainDiagnostic` links), and `VeyllEnhancedCodeActionProvider` (`.vyl` and `veyl.toml` Quick Fixes).
+- Added `veyll.formatDocument`, `veyll.editor.*` settings (including `formatOnSave`), and language analyzer unit tests.
+
+## [0.5.3] - 2026-12-27
+
+### Changed
+- Completed changelog and VSIX packaging verification pass.
+
+## [0.5.2] - 2026-12-27
+
+### Fixed
+- Improved High-Contrast `--vscode-contrastBorder` styling and added a dismissible `Clear` button to the Timeline DAG causality banner.
+
+## [0.5.1] - 2026-12-27
+
+### Fixed
+- Rendered Phase Cyan dashed branch fork connectors (`isFork`) and mapped explicit `pruned`/`converged` node statuses in the Timeline DAG.
+
+## [0.5.0] - 2026-12-27
+
+### Added
+- Added pure 1:2-slope (`63.43°`) DAG geometry and layout engine (`src/views/dagLayout.ts`).
+- Enhanced Timeline DAG Webview with zoom (`−`/`100%`/`+`), prev/next tick stepping, status filter, keyboard navigation, state deltas table, and causality highlights.
+- Enhanced Proof Inspector Webview with search filtering, BLAKE3 clipboard copy, and `META/proofs.json` summary, plus DAG geometry and strict zero-CDN CSP unit tests.
+
+## [0.4.3] - 2026-12-27
+
+### Changed
+- Completed changelog and CSP verification pass.
+
+## [0.4.2] - 2026-12-27
+
+### Fixed
+- Enforced shared zero-CDN `buildWebviewCsp` across webviews, removed inline `style=` attributes, and added `:focus-visible` outlines plus `role="main"` and `aria-live="polite"` accessibility landmarks.
+
+## [0.4.1] - 2026-12-27
+
+### Fixed
+- Parsed trace state `deltas`, `converged`, and `pruned` arrays and added `.vyltrace.zst` compressed bundle support (`isTraceFile`).
+
+## [0.4.0] - 2026-12-27
+
+### Added
+- Added pure `src/debug/traceParser.ts` (inspect, verify, explain, and export parsers) and `VeyllDebugAdapterTrackerFactory` with live Timeline DAG sync and `provideDebugConfigurations`.
+- Added `veyll.trace.recordAndOpen`, `verifyBundle`, `query`, `export`, `reverseContinue` fallback, shared `Veyll Trace` output channel, and unit plus live `veyl-trace` CLI smoke tests.
+
+## [0.3.4] - 2026-12-27
+
+### Fixed
+- Deduplicated overlapping `.vyl` CodeLens entries.
+
+## [0.3.3] - 2026-12-27
+
+### Fixed
+- Added `validateInput` guards to `veyll.loom.init` and `veyll.loom.add`, and debounced `FileSystemWatcher` tree refreshes.
+
+## [0.3.2] - 2026-12-27
+
+### Changed
+- Refactored `ProofInspectorPanel` to reuse pure Loom parsers and surface required constraints and diamond indicators.
+
+## [0.3.1] - 2026-12-27
+
+### Fixed
+- Fixed Loom parsers for scoped `@org/pkg` package names, inline TOML dependency tables, trailing comments, and ANSI JSON output.
+
+## [0.3.0] - 2026-12-27
+
+### Added
+- Added pure `src/loom/parser.ts` (tree, manifest, constraint, verify parsers, and diamond detector).
+- Added `veyll.loom.add`, `remove`, `update`, `why`, and `search` commands with progress notifications, `view/item/context` inline actions, `▲` diamond indicators in TreeViews, `[dependencies]` and constraint-level CodeLens, and unit plus live `loom` CLI smoke tests.
+
+## [0.2.5] - 2026-12-27
+
+### Changed
+- Completed changelog and VSIX packaging hygiene pass.
+
+## [0.2.4] - 2026-12-27
+
+### Fixed
+- Sanitized ANSI escape codes in `parseVersionString` and `parseVeylDoctorReport` and hardened `VeyllDocumentFormattingProvider` temporary file cleanup.
+
+## [0.2.3] - 2026-12-27
+
+### Fixed
+- Stripped ANSI escape codes in diagnostics and extracted pure unit-tested `validateVeylTomlText` and `validateVeylLockText` validators.
+
+## [0.2.2] - 2026-12-27
+
+### Fixed
+- Added stdlib types (`IntSet`, `IntDeque`, `RingBuffer`, `Decimal`) to the `.vyl` TextMate grammar, fixed the `weave` snippet (`State(0)`), and expanded grammar regression tests.
+
+## [0.2.1] - 2026-12-27
+
+### Fixed
+- Excluded `.veyll-cache/`, `.loom/`, and `*.vyltrace` from `.vsix` packages via `.vscodeignore` and added root `LICENSE` (resolving `vsce` missing-license warning).
+
+## [0.2.0] - 2026-12-27
+
+### Added
+- Added `veylc` discovery, binary source tracking (`setting`/`veyll_home`/`path`), `veyl doctor --json` parsing, and SMT flag builders.
+- Added LSP `LspState` tracking, restart-loop protection, `veyll.lsp.stop`, `veyll.check.*` SMT options (`smtBackend`, `theory`, `cegar`), `veyll.emitSmt2`, `veyll.explainDiagnostic`, and `veyl.lock` validation.
+- Added multi-root `VeyllTaskProvider` (`fmt`, `build`, `bench`, `doctor`), `VeyllDocumentFormattingProvider` (`veyl fmt`), live LSP status bar, and unit plus live `veyl` CLI smoke tests.
+
+## [0.1.1] - 2026-12-27
+
+### Added
+- Added `.gitmessage`, `.gitattributes` (LF/CRLF rules), `ROADMAP.md`, and `PATCHES.md`.
+
+### Changed
+- Updated `.vscodeignore` and aligned webview colour and motion tokens with `CLAUDE.md` (`#60A5FA` Editor Cobalt, `#E5A93C` Constraint Amber, `#F45B69` Violation Coral, `180ms cubic-bezier(0.2, 0, 0, 1)`).
+
+## [0.1.0] - 2026-12-27
+
+### Added
+- Initial scaffold of **Veyll for Visual Studio Code** (`veyll-lang.veyll`).
+- Added `.vyl` and `veyl.toml`/`veyl.lock` TextMate grammars, language configuration, idiomatic snippets, Draft-07 JSON Schemas, and official **Veyll Icons** file icon theme (`assets/`).
+- Added initial `esbuild` bundling pipeline, `veyl lsp --stdio` client, `veyl-trace dap --stdio` adapter, Loom TreeViews/CodeLens/commands, offline Timeline DAG and Proof Inspector Webviews, `veyll` TaskProvider with `$veyll` problem matcher, and unit/integration test harness.
