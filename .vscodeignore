@@ -9,6 +9,10 @@ tsconfig.json
 esbuild.config.mjs
 eslint.config.mjs
 .gitignore
+.gitattributes
+.gitmessage
+ROADMAP.md
+PATCHES.md
 **/*.map
 **/*.ts
 !dist/**

@@ -1,19 +1,24 @@
 :root {
   --veyll-indigo: #5B6BF8;
   --veyll-cyan: #2CC7D0;
+  --veyll-cobalt: #60A5FA;
   --veyll-mint: #34D399;
   --veyll-mint-light: #0F8A5F;
+  --veyll-constraint-amber: #E5A93C;
   --veyll-amber: #F59E0B;
-  --veyll-error: #EF4444;
+  --veyll-error: #F45B69;
+  --veyll-error-light: #CC2936;
 }
 
 body.vscode-light {
   --veyll-mint-active: var(--veyll-mint-light);
+  --veyll-error-active: var(--veyll-error-light);
 }
 
 body.vscode-dark,
 body.vscode-high-contrast {
   --veyll-mint-active: var(--veyll-mint);
+  --veyll-error-active: var(--veyll-error);
 }
 
 * {
@@ -58,7 +63,7 @@ body {
 
 .badge-valid { color: var(--veyll-mint-active); }
 .badge-warn { color: var(--veyll-amber); }
-.badge-err { color: var(--veyll-error); }
+.badge-err { color: var(--veyll-error-active); }
 .badge-indigo { color: var(--veyll-indigo); }
 .badge-cyan { color: var(--veyll-cyan); }
 
@@ -132,7 +137,7 @@ svg.dag {
 }
 
 .dag-node circle {
-  transition: r 120ms ease, stroke-width 120ms ease;
+  transition: r 180ms cubic-bezier(0.2, 0, 0, 1), stroke-width 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {

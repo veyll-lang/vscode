@@ -1,0 +1,32 @@
+# <type>(<scope>): <subject> (max 72 chars, imperative mood, no trailing period)
+# Never mention version numbers, phases, or tiers in git commit messages.
+# |<----  Using a Maximum Of 50-72 Characters  ---->|
+
+# Optional body: explain *what* and *why* (not *how*). Wrap at 72 characters.
+
+# Optional footer:
+# Refs: #123
+# Closes: #456
+# BREAKING CHANGE: <description>
+
+# --- Valid Types ---
+# feat:     New user-facing capability or extension contribution
+# fix:      Bug fix in extension, grammar, webview, or toolchain integration
+# refactor: Code restructuring with no behavior change
+# perf:     Activation time, bundle size, memory, or rendering optimization
+# docs:     README, CHANGELOG, ROADMAP, PATCHES, or inline documentation
+# style:    Formatting or lint-only adjustments
+# test:     Unit or integration tests and fixtures
+# build:    esbuild, TypeScript, npm scripts, or VSIX packaging changes
+# ci:       GitHub Actions workflows and automation
+# chore:    Maintenance, dependency bumps, or tooling updates
+# revert:   Revert a previous commit
+
+# --- Valid Scopes ---
+# grammar | lsp | dap | loom | webview | timeline | proofs | icons |
+# tasks | schemas | toolchain | tests | ci | docs | release
+
+# --- Pre-commit Verification ---
+# [ ] npm run typecheck && npm run lint && npm run test:unit
+# [ ] Offline-first CSP preserved (no external CDN fetches in webviews)
+# [ ] WCAG 2.1 AA markers preserved (● / ▲ / ✕ never color-only)

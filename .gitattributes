@@ -1,0 +1,44 @@
+# Default behavior: normalize text files to LF in repo and working tree
+* text=auto eol=lf
+
+# Source code, configs, schemas, and documentation (LF)
+*.ts       text eol=lf
+*.mts      text eol=lf
+*.cts      text eol=lf
+*.js       text eol=lf
+*.mjs      text eol=lf
+*.cjs      text eol=lf
+*.json     text eol=lf
+*.jsonc    text eol=lf
+*.css      text eol=lf
+*.html     text eol=lf
+*.md       text eol=lf
+*.yml      text eol=lf
+*.yaml     text eol=lf
+*.toml     text eol=lf
+*.svg      text eol=lf
+*.vyl      text eol=lf
+.gitignore      text eol=lf
+.vscodeignore   text eol=lf
+.gitattributes  text eol=lf
+.gitmessage     text eol=lf
+LICENSE-MIT     text eol=lf
+LICENSE-APACHE  text eol=lf
+
+# Shell scripts (LF) vs Windows scripts (CRLF)
+*.sh       text eol=lf
+*.ps1      text eol=crlf
+*.bat      text eol=crlf
+*.cmd      text eol=crlf
+
+# Binary assets (never perform line-ending conversion)
+*.png      binary
+*.jpg      binary
+*.jpeg     binary
+*.ico      binary
+*.wasm     binary
+*.vsix     binary
+*.vylpkg   binary
+*.vylc     binary
+*.vyltrace binary
+*.zst      binary
