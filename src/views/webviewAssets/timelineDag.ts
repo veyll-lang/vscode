@@ -1,4 +1,8 @@
-import { computeDagLayout, type DagNodeInput, type DagStatusFilter } from '../dagLayout.js';
+import type { DagNodeInput, DagStatusFilter } from '../dagLayout.js';
+
+interface TimelineNode extends DagNodeInput {
+  branchEvent?: { branchName?: string; armKind?: string };
+}
 
 interface VsCodeApi {
   postMessage(message: unknown): void;
@@ -32,7 +36,7 @@ interface TracePayload {
   activeTimeline: number;
   activeTick: number;
   verified: boolean;
-  nodes: DagNodeInput[];
+  nodes: TimelineNode[];
   pruned?: PrunedInfo[];
   converged?: ConvergedInfo[];
   deltas?: TraceDelta[];
@@ -45,7 +49,7 @@ const vscode = acquireVsCodeApi();
 let zoom = 1;
 let statusFilter: DagStatusFilter = 'all';
 let showPruned = true;
-let activeTab: 'dag' | 'heatmap' | 'diff' | 'explain' = 'dag';
+let activeTab: 'dag' | 'heatmap' | 'diff' | 'explain' | 'inspector' = 'dag';
 let playTimer: number | undefined;
 
 let currentData: TracePayload = {
@@ -153,9 +157,15 @@ function stepTimeline(delta: number): void {
   selectNode(nextTl, targetTick);
 }
 
-function switchTab(tab: 'dag' | 'heatmap' | 'diff' | 'explain'): void {
+function switchTab(tab: 'dag' | 'heatmap' | 'diff' | 'explain' | 'inspector'): void {
   activeTab = tab;
-  const tabs: Array<'dag' | 'heatmap' | 'diff' | 'explain'> = ['dag', 'heatmap', 'diff', 'explain'];
+  const tabs: Array<'dag' | 'heatmap' | 'diff' | 'explain' | 'inspector'> = [
+    'dag',
+    'heatmap',
+    'diff',
+    'explain',
+    'inspector',
+  ];
   for (const t of tabs) {
     const btn = document.getElementById(`tab-${t}`);
     const view = document.getElementById(`view-${t}`);
@@ -176,21 +186,11 @@ function switchTab(tab: 'dag' | 'heatmap' | 'diff' | 'explain'): void {
 }
 
 function renderTelemetry(): void {
-  const statusEl = document.getElementById('trace-status');
-  const sourceEl = document.getElementById('trace-source');
   const statTimelines = document.getElementById('stat-timelines');
   const statTicks = document.getElementById('stat-ticks');
   const statPruned = document.getElementById('stat-pruned');
   const statConverged = document.getElementById('stat-converged');
   const statHash = document.getElementById('stat-hash');
-
-  if (statusEl) {
-    statusEl.className = `badge ${currentData.verified ? 'badge-valid' : 'badge-err'}`;
-    statusEl.textContent = currentData.verified ? '● BLAKE3 Verified' : '✕ Unverified';
-  }
-  if (sourceEl) {
-    sourceEl.textContent = currentData.sourceFile ?? 'No .vyltrace loaded';
-  }
 
   const ids = getTimelineIds();
   const prunedCount = currentData.pruned?.length ?? 0;
@@ -308,15 +308,6 @@ function renderDag(): void {
     zoomEl.textContent = `${Math.round(zoom * 100)}%`;
   }
 
-  const visibleNodes = showPruned
-    ? currentData.nodes
-    : currentData.nodes.filter((n) => n.status !== 'Pruned' && n.status !== 'Violation');
-
-  const layout = computeDagLayout(visibleNodes, { statusFilter });
-  svg.setAttribute('viewBox', `0 0 ${layout.width} ${layout.height}`);
-  svg.setAttribute('width', String(Math.round(layout.width * zoom)));
-  svg.setAttribute('height', String(Math.round(layout.height * zoom)));
-
   const svgNS = 'http://www.w3.org/2000/svg';
   const children: SVGElement[] = [];
 
@@ -332,8 +323,68 @@ function renderDag(): void {
   dot.setAttribute('r', '1');
   dot.setAttribute('fill', 'var(--vscode-panel-border)');
   pattern.append(dot);
-  defs.append(pattern);
+
+  const marker = document.createElementNS(svgNS, 'marker');
+  marker.setAttribute('id', 'arrowConverge');
+  marker.setAttribute('viewBox', '0 0 10 10');
+  marker.setAttribute('refX', '8');
+  marker.setAttribute('refY', '5');
+  marker.setAttribute('markerWidth', '6');
+  marker.setAttribute('markerHeight', '6');
+  marker.setAttribute('orient', 'auto-start-reverse');
+  const arrowPath = document.createElementNS(svgNS, 'path');
+  arrowPath.setAttribute('d', 'M 0 1 L 10 5 L 0 9 z');
+  arrowPath.setAttribute('fill', '#2CC7D0');
+  marker.append(arrowPath);
+
+  defs.append(pattern, marker);
   children.push(defs);
+
+  const prunedList =
+    showPruned && (statusFilter === 'all' || statusFilter === 'Pruned')
+      ? (currentData.pruned ?? [])
+      : [];
+  const prunedIds = new Set((currentData.pruned ?? []).map((p) => p.timelineId));
+  const convMap = new Map((currentData.converged ?? []).map((c) => [c.from, c]));
+
+  const survivingIds = getTimelineIds().filter((id) => {
+    if (prunedIds.has(id)) {
+      return false;
+    }
+    if (statusFilter === 'all') {
+      return true;
+    }
+    if (statusFilter === 'Converged') {
+      return convMap.has(id);
+    }
+    if (statusFilter === 'Active') {
+      return !convMap.has(id);
+    }
+    return false;
+  });
+
+  const timelineRows = survivingIds.map((id) => ({
+    id,
+    ticks: currentData.nodes.filter((n) => n.timelineId === id).sort((a, b) => a.tick - b.tick),
+  }));
+
+  const rowGap = 54;
+  const colGap = 132;
+  const startX = 96;
+  const startY = 48;
+
+  const maxTick = Math.max(
+    1,
+    ...timelineRows.flatMap((r) => r.ticks.map((t) => t.tick)),
+    ...prunedList.map((p) => p.violationTick)
+  );
+  const totalRows = Math.max(1, timelineRows.length + prunedList.length);
+  const width = Math.max(580, startX + maxTick * colGap + 220);
+  const height = Math.max(240, startY + totalRows * rowGap + 36);
+
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.setAttribute('width', String(Math.round(width * zoom)));
+  svg.setAttribute('height', String(Math.round(height * zoom)));
 
   const bgRect = document.createElementNS(svgNS, 'rect');
   bgRect.setAttribute('width', '100%');
@@ -341,116 +392,259 @@ function renderDag(): void {
   bgRect.setAttribute('fill', 'url(#dagGrid)');
   children.push(bgRect);
 
-  for (let t = 0; t <= layout.maxTick; t++) {
-    const y = layout.padY + t * layout.dy;
+  for (let t = 0; t <= maxTick; t++) {
+    const x = startX + t * colGap;
+    const isPlayhead = currentData.activeTick === t;
     const guide = document.createElementNS(svgNS, 'line');
-    guide.setAttribute('x1', '20');
-    guide.setAttribute('y1', String(y));
-    guide.setAttribute('x2', String(layout.width - 20));
-    guide.setAttribute('y2', String(y));
-    guide.setAttribute('stroke', 'var(--vscode-panel-border)');
-    guide.setAttribute('stroke-width', '1');
-    guide.setAttribute('stroke-dasharray', '3 3');
+    guide.setAttribute('x1', String(x));
+    guide.setAttribute('y1', '20');
+    guide.setAttribute('x2', String(x));
+    guide.setAttribute('y2', String(startY + totalRows * rowGap));
+    guide.setAttribute('stroke', isPlayhead ? '#E5A93C' : 'var(--vscode-panel-border)');
+    guide.setAttribute('stroke-width', isPlayhead ? '1.5' : '1');
+    guide.setAttribute('stroke-dasharray', isPlayhead ? '4 2' : '2 4');
     children.push(guide);
 
     const lbl = document.createElementNS(svgNS, 'text');
-    lbl.setAttribute('x', '12');
-    lbl.setAttribute('y', String(y + 4));
-    lbl.setAttribute('fill', 'var(--vscode-descriptionForeground)');
-    lbl.setAttribute('font-size', '11');
+    lbl.setAttribute('x', String(x));
+    lbl.setAttribute('y', '14');
+    lbl.setAttribute('text-anchor', 'middle');
+    lbl.setAttribute('fill', isPlayhead ? '#E5A93C' : 'var(--vscode-descriptionForeground)');
     lbl.setAttribute('font-family', 'var(--vscode-editor-font-family)');
+    lbl.setAttribute('font-size', '11');
+    lbl.setAttribute('font-weight', isPlayhead ? '700' : '400');
     lbl.textContent = `t=${t}`;
     children.push(lbl);
   }
 
-  for (const plane of currentData.constraintPlanes) {
-    const y = layout.padY + plane.tick * layout.dy;
-    const line = document.createElementNS(svgNS, 'line');
-    line.setAttribute('x1', '48');
-    line.setAttribute('y1', String(y));
-    line.setAttribute('x2', String(layout.width - 24));
-    line.setAttribute('y2', String(y));
-    line.setAttribute('stroke', '#E5A93C');
-    line.setAttribute('stroke-width', '1.6');
-    line.setAttribute('stroke-dasharray', '6 3');
-    children.push(line);
+  const posMap = new Map<string, { x: number; y: number; node: TimelineNode }>();
+  const parentInfo = new Map<number, { parentRow: number; forkIdx: number }>();
 
-    const txt = document.createElementNS(svgNS, 'text');
-    txt.setAttribute('x', String(layout.width - 28));
-    txt.setAttribute('y', String(y - 6));
-    txt.setAttribute('text-anchor', 'end');
-    txt.setAttribute('fill', '#E5A93C');
-    txt.setAttribute('font-size', '11');
-    txt.textContent = `▲ ${plane.label}`;
-    children.push(txt);
-  }
-
-  for (const edge of layout.edges) {
-    const line = document.createElementNS(svgNS, 'line');
-    line.setAttribute('x1', String(edge.x1));
-    line.setAttribute('y1', String(edge.y1));
-    line.setAttribute('x2', String(edge.x2));
-    line.setAttribute('y2', String(edge.y2));
-    if (edge.isFork) {
-      line.setAttribute('stroke', '#2CC7D0');
-      line.setAttribute('stroke-width', '1.8');
-      line.setAttribute('stroke-dasharray', '4 3');
-    } else {
-      line.setAttribute('stroke', '#5B6BF8');
-      line.setAttribute('stroke-width', '2.2');
+  timelineRows.forEach((row, r) => {
+    if (r === 0) {
+      return;
     }
-    children.push(line);
-  }
+    let bestParent = -1;
+    let bestForkIdx = 0;
+    for (let p = 0; p < r; p++) {
+      const pTicks = timelineRows[p].ticks;
+      let common = 0;
+      const lim = Math.min(row.ticks.length, pTicks.length);
+      while (common < lim && row.ticks[common].hash && row.ticks[common].hash === pTicks[common].hash) {
+        common++;
+      }
+      if (common > bestForkIdx) {
+        bestForkIdx = common;
+        bestParent = p;
+      }
+    }
+    if (bestParent >= 0 && bestForkIdx > 0 && bestForkIdx < row.ticks.length) {
+      parentInfo.set(row.id, { parentRow: bestParent, forkIdx: bestForkIdx });
+    }
+  });
 
-  for (const node of layout.nodes) {
-    const isActive =
-      node.timelineId === currentData.activeTimeline && node.tick === currentData.activeTick;
-    const { symbol, color } = statusMarker(node.status);
-    const r = isActive ? 11 : 8;
-    const stroke = isActive ? '#E5A93C' : color;
+  timelineRows.forEach((row, r) => {
+    const y = startY + r * rowGap;
+    const isRowActive = row.id === currentData.activeTimeline;
+    const isConv = convMap.has(row.id);
 
-    const g = document.createElementNS(svgNS, 'g');
-    g.setAttribute('class', 'dag-node');
-    g.setAttribute('tabindex', '0');
-    g.setAttribute('role', 'button');
-    g.setAttribute('aria-label', `Timeline ${node.timelineId} tick ${node.tick} ${node.status}`);
-
-    const circle = document.createElementNS(svgNS, 'circle');
-    circle.setAttribute('cx', String(node.cx));
-    circle.setAttribute('cy', String(node.cy));
-    circle.setAttribute('r', String(r));
-    circle.setAttribute('fill', 'var(--vscode-editor-background)');
-    circle.setAttribute('stroke', stroke);
-    circle.setAttribute('stroke-width', isActive ? '3' : '2');
-
-    const symText = document.createElementNS(svgNS, 'text');
-    symText.setAttribute('x', String(node.cx));
-    symText.setAttribute('y', String(node.cy + 4));
-    symText.setAttribute('text-anchor', 'middle');
-    symText.setAttribute('fill', isActive ? '#E5A93C' : color);
-    symText.setAttribute('font-size', '11');
-    symText.setAttribute('font-weight', '700');
-    symText.textContent = isActive ? '◆' : symbol;
-
-    const labelText = document.createElementNS(svgNS, 'text');
-    labelText.setAttribute('x', String(node.cx + 15));
-    labelText.setAttribute('y', String(node.cy + 4));
-    labelText.setAttribute('fill', 'var(--vscode-foreground)');
-    labelText.setAttribute('font-size', '11');
-    labelText.setAttribute('font-family', 'var(--vscode-editor-font-family)');
-    labelText.textContent = `#${node.timelineId}@${node.tick}`;
-
-    g.append(circle, symText, labelText);
-    g.addEventListener('click', () => selectNode(node.timelineId, node.tick));
-    g.addEventListener('keydown', (ev: Event) => {
-      const key = (ev as KeyboardEvent).key;
-      if (key === 'Enter' || key === ' ') {
-        ev.preventDefault();
-        selectNode(node.timelineId, node.tick);
+    const rowLabel = document.createElementNS(svgNS, 'text');
+    rowLabel.setAttribute('x', '12');
+    rowLabel.setAttribute('y', String(y + 4));
+    rowLabel.setAttribute('class', 'dag-node');
+    rowLabel.setAttribute('fill', isRowActive ? '#E5A93C' : isConv ? '#2CC7D0' : 'var(--vscode-descriptionForeground)');
+    rowLabel.setAttribute('font-family', 'var(--vscode-editor-font-family)');
+    rowLabel.setAttribute('font-size', '11');
+    rowLabel.setAttribute('font-weight', isRowActive ? '700' : '500');
+    rowLabel.textContent = `${isConv ? '▲' : '●'} #${String(row.id).padStart(2, '0')}`;
+    rowLabel.addEventListener('click', () => {
+      const tk = row.ticks.find((t) => t.tick === currentData.activeTick) ?? row.ticks[0];
+      if (tk) {
+        selectNode(row.id, tk.tick);
       }
     });
-    children.push(g);
+    children.push(rowLabel);
+
+    const pInfo = parentInfo.get(row.id);
+    row.ticks.forEach((tk, c) => {
+      const x = startX + tk.tick * colGap;
+      posMap.set(`${row.id}:${tk.tick}`, { x, y, node: tk });
+
+      if (c > 0) {
+        const prevTk = row.ticks[c - 1];
+        const px = startX + prevTk.tick * colGap;
+        let py = y;
+        let isForkEdge = false;
+        if (pInfo && c === pInfo.forkIdx) {
+          py = startY + pInfo.parentRow * rowGap;
+          isForkEdge = true;
+        }
+        const strokeColor = isRowActive ? '#E5A93C' : isConv ? '#2CC7D0' : '#4A556E';
+        if (isForkEdge) {
+          const cx1 = px + (x - px) * 0.45;
+          const cx2 = px + (x - px) * 0.55;
+          const forkPath = document.createElementNS(svgNS, 'path');
+          forkPath.setAttribute('d', `M ${px} ${py} C ${cx1} ${py}, ${cx2} ${y}, ${x} ${y}`);
+          forkPath.setAttribute('fill', 'none');
+          forkPath.setAttribute('stroke', strokeColor);
+          forkPath.setAttribute('stroke-width', isRowActive ? '2.4' : '1.6');
+          children.push(forkPath);
+        } else {
+          const line = document.createElementNS(svgNS, 'line');
+          line.setAttribute('x1', String(px));
+          line.setAttribute('y1', String(py));
+          line.setAttribute('x2', String(x));
+          line.setAttribute('y2', String(y));
+          line.setAttribute('stroke', strokeColor);
+          line.setAttribute('stroke-width', isRowActive ? '2.4' : '1.5');
+          children.push(line);
+        }
+
+        if (tk.branchEvent?.branchName) {
+          const midX = (px + x) / 2;
+          const midY = (py + y) / 2 - 7;
+          const arm = tk.branchEvent.armKind === 'commit' ? 'commit' : 'revert';
+          const tag = document.createElementNS(svgNS, 'text');
+          tag.setAttribute('x', String(midX));
+          tag.setAttribute('y', String(midY));
+          tag.setAttribute('text-anchor', 'middle');
+          tag.setAttribute('fill', arm === 'commit' ? '#34D399' : 'var(--vscode-descriptionForeground)');
+          tag.setAttribute('font-family', 'var(--vscode-editor-font-family)');
+          tag.setAttribute('font-size', '9.5');
+          tag.textContent = `${tk.branchEvent.branchName} (${arm})`;
+          children.push(tag);
+        }
+      }
+    });
+  });
+
+  timelineRows.forEach((row, r) => {
+    const y = startY + r * rowGap;
+    const isRowActive = row.id === currentData.activeTimeline;
+    row.ticks.forEach((tk) => {
+      const x = startX + tk.tick * colGap;
+      const isCurrent = isRowActive && tk.tick === currentData.activeTick;
+
+      const g = document.createElementNS(svgNS, 'g');
+      g.setAttribute('class', 'dag-node');
+      g.setAttribute('tabindex', '0');
+      g.setAttribute('role', 'button');
+      g.setAttribute('aria-label', `Timeline ${row.id} tick ${tk.tick} ${tk.status}`);
+
+      if (isCurrent) {
+        const halo = document.createElementNS(svgNS, 'circle');
+        halo.setAttribute('cx', String(x));
+        halo.setAttribute('cy', String(y));
+        halo.setAttribute('r', '12');
+        halo.setAttribute('fill', 'rgba(229, 169, 60, 0.16)');
+        halo.setAttribute('stroke', '#E5A93C');
+        halo.setAttribute('stroke-width', '1.2');
+        g.append(halo);
+      }
+
+      const circle = document.createElementNS(svgNS, 'circle');
+      circle.setAttribute('cx', String(x));
+      circle.setAttribute('cy', String(y));
+      circle.setAttribute('r', isCurrent ? '7' : '5.5');
+      circle.setAttribute('fill', isCurrent ? '#E5A93C' : '#34D399');
+      circle.setAttribute('stroke', 'var(--vscode-editor-background)');
+      circle.setAttribute('stroke-width', '1.5');
+      g.append(circle);
+
+      g.addEventListener('click', () => selectNode(row.id, tk.tick));
+      g.addEventListener('keydown', (ev: Event) => {
+        const key = (ev as KeyboardEvent).key;
+        if (key === 'Enter' || key === ' ') {
+          ev.preventDefault();
+          selectNode(row.id, tk.tick);
+        }
+      });
+      children.push(g);
+    });
+  });
+
+  for (const conv of currentData.converged ?? []) {
+    const from = posMap.get(`${conv.from}:${conv.atTick}`);
+    const into = posMap.get(`${conv.into}:${conv.atTick}`);
+    if (from && into) {
+      const arcX = Math.max(from.x, into.x) + 34;
+      const midY = (from.y + into.y) / 2;
+      const arc = document.createElementNS(svgNS, 'path');
+      arc.setAttribute('d', `M ${from.x} ${from.y} Q ${arcX} ${midY} ${into.x} ${into.y}`);
+      arc.setAttribute('fill', 'none');
+      arc.setAttribute('stroke', '#2CC7D0');
+      arc.setAttribute('stroke-dasharray', '5 3');
+      arc.setAttribute('stroke-width', '2');
+      arc.setAttribute('marker-end', 'url(#arrowConverge)');
+      children.push(arc);
+
+      const lbl = document.createElementNS(svgNS, 'text');
+      lbl.setAttribute('x', String(arcX - 8));
+      lbl.setAttribute('y', String(midY + 3));
+      lbl.setAttribute('fill', '#2CC7D0');
+      lbl.setAttribute('font-family', 'var(--vscode-editor-font-family)');
+      lbl.setAttribute('font-size', '10');
+      lbl.setAttribute('font-weight', '600');
+      lbl.textContent = '▲ converge';
+      children.push(lbl);
+    }
   }
+
+  prunedList.forEach((p, idx) => {
+    const py = startY + (timelineRows.length + idx) * rowGap;
+    const px = startX + p.violationTick * colGap;
+    const anchorTick = Math.max(0, p.violationTick - 1);
+    const primaryId = timelineRows[0]?.id;
+    const anchor = (primaryId !== undefined ? posMap.get(`${primaryId}:${anchorTick}`) : undefined) ?? {
+      x: startX + anchorTick * colGap,
+      y: startY,
+    };
+    const cx1 = anchor.x + (px - anchor.x) * 0.45;
+    const cx2 = anchor.x + (px - anchor.x) * 0.55;
+
+    const pEdge = document.createElementNS(svgNS, 'path');
+    pEdge.setAttribute('d', `M ${anchor.x} ${anchor.y} C ${cx1} ${anchor.y}, ${cx2} ${py}, ${px} ${py}`);
+    pEdge.setAttribute('fill', 'none');
+    pEdge.setAttribute('stroke', '#F45B69');
+    pEdge.setAttribute('stroke-dasharray', '4 3');
+    pEdge.setAttribute('stroke-width', '1.6');
+    children.push(pEdge);
+
+    const pNode = document.createElementNS(svgNS, 'circle');
+    pNode.setAttribute('cx', String(px));
+    pNode.setAttribute('cy', String(py));
+    pNode.setAttribute('r', '6');
+    pNode.setAttribute('fill', '#F45B69');
+    pNode.setAttribute('stroke', 'var(--vscode-editor-background)');
+    pNode.setAttribute('stroke-width', '1.5');
+    pNode.setAttribute('class', 'dag-node');
+    pNode.addEventListener('click', () => {
+      const sel = document.getElementById('explain-timeline') as HTMLSelectElement | null;
+      if (sel) {
+        sel.value = String(p.timelineId);
+      }
+      switchTab('explain');
+    });
+    children.push(pNode);
+
+    const mark = document.createElementNS(svgNS, 'text');
+    mark.setAttribute('x', String(px + 11));
+    mark.setAttribute('y', String(py + 4));
+    mark.setAttribute('fill', '#F45B69');
+    mark.setAttribute('font-family', 'var(--vscode-editor-font-family)');
+    mark.setAttribute('font-size', '11');
+    mark.setAttribute('font-weight', '600');
+    mark.setAttribute('class', 'dag-node');
+    mark.textContent = `✕ #${String(p.timelineId).padStart(2, '0')} · ${p.constraintName} (${p.violationValue})`;
+    mark.addEventListener('click', () => {
+      const sel = document.getElementById('explain-timeline') as HTMLSelectElement | null;
+      if (sel) {
+        sel.value = String(p.timelineId);
+      }
+      switchTab('explain');
+    });
+    children.push(mark);
+  });
 
   svg.replaceChildren(...children);
 }
@@ -874,6 +1068,7 @@ document.getElementById('tab-dag')?.addEventListener('click', () => switchTab('d
 document.getElementById('tab-heatmap')?.addEventListener('click', () => switchTab('heatmap'));
 document.getElementById('tab-diff')?.addEventListener('click', () => switchTab('diff'));
 document.getElementById('tab-explain')?.addEventListener('click', () => switchTab('explain'));
+document.getElementById('tab-inspector')?.addEventListener('click', () => switchTab('inspector'));
 document.getElementById('diff-left')?.addEventListener('change', () => renderDiff());
 document.getElementById('diff-right')?.addEventListener('change', () => renderDiff());
 document.getElementById('diff-key-filter')?.addEventListener('input', () => renderDiff());
@@ -926,6 +1121,8 @@ window.addEventListener('keydown', (e) => {
     switchTab('diff');
   } else if (e.key === '4') {
     switchTab('explain');
+  } else if (e.key === '5') {
+    switchTab('inspector');
   }
 });
 

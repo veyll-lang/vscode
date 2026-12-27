@@ -131,7 +131,8 @@ button:focus-visible,
 
 .dag-container {
   overflow: auto;
-  min-height: 320px;
+  min-height: 360px;
+  flex: 1 1 auto;
   background: var(--vscode-editor-background);
   border: 1px solid var(--vscode-panel-border);
   border-radius: 4px;
@@ -344,13 +345,14 @@ button.toggled-on {
   flex: 1 1 0;
   min-height: 0;
   display: grid;
-  grid-template-columns: 205px minmax(0, 1fr) 310px;
+  grid-template-columns: 230px minmax(0, 1fr);
   overflow: hidden;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 699px) {
   body.trace-body {
     height: auto;
+    min-height: 100vh;
     overflow-y: auto;
   }
   .telemetry-strip {
@@ -358,21 +360,27 @@ button.toggled-on {
   }
   .workbench {
     grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
     overflow: visible;
   }
-  .inspector-pane {
-    border-left: none;
-    border-top: 1px solid var(--vscode-panel-border);
+  .rail-pane {
+    min-height: 120px;
+    max-height: 220px;
+    border-right: none;
+    border-bottom: 1px solid var(--vscode-panel-border);
+  }
+  .center-pane {
+    min-height: 380px;
   }
 }
 
 .rail-pane {
   background: var(--vscode-sideBar-background);
   border-right: 1px solid var(--vscode-panel-border);
-  padding: 10px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   overflow-y: auto;
   min-height: 0;
 }
@@ -380,20 +388,21 @@ button.toggled-on {
 .rail-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .rail-item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 6px 8px;
+  gap: 4px;
+  padding: 8px 10px;
+  min-height: 48px;
   border: 1px solid var(--vscode-panel-border);
   background: var(--vscode-editor-background);
   color: var(--vscode-foreground);
   text-align: left;
   width: 100%;
-  border-radius: 3px;
+  border-radius: 4px;
 }
 
 .rail-item.active {
@@ -413,13 +422,13 @@ button.toggled-on {
   display: flex;
   justify-content: space-between;
   font-family: var(--vscode-editor-font-family);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .rail-sub {
   font-family: var(--vscode-editor-font-family);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--vscode-descriptionForeground);
   white-space: nowrap;
   overflow: hidden;
@@ -456,8 +465,8 @@ button.toggled-on {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
+  gap: 8px;
+  padding: 8px 12px;
   background: var(--vscode-sideBar-background);
   border: 1px solid var(--vscode-panel-border);
   border-radius: 4px;
@@ -465,8 +474,16 @@ button.toggled-on {
 
 .scrubber-bar input[type="range"] {
   flex: 1;
-  min-width: 90px;
+  min-width: 140px;
   accent-color: var(--veyll-constraint-amber);
+}
+
+#cursor-label {
+  padding: 3px 8px;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 4px;
+  background: var(--vscode-editor-background);
+  font-weight: 600;
 }
 
 .tab-view {

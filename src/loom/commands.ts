@@ -491,9 +491,14 @@ export function registerLoomCommands(
       if (!tc.veyl.path || !target || target.scheme !== 'file') {
         return;
       }
-      const term = vscode.window.createTerminal('Veyll Run');
-      term.show();
-      term.sendText(`"${tc.veyl.path}" run "${target.fsPath}"`);
+      const task = new vscode.Task(
+        { type: 'veyll', task: 'run' },
+        vscode.TaskScope.Workspace,
+        'Veyll Run',
+        'veyll',
+        new vscode.ShellExecution(tc.veyl.path, ['run', target.fsPath])
+      );
+      await vscode.tasks.executeTask(task);
     })
   );
 }

@@ -49,12 +49,12 @@ export function computeDagLayout(
   inputs: DagNodeInput[],
   options: DagLayoutOptions = {}
 ): DagLayoutResult {
-  const dx = options.dx ?? 44;
+  const dx = options.dx ?? 48;
   // Strictly enforce 1:2 slope: dy = 2 * dx => atan2(dy, dx) = 63.43 deg
   const dy = dx * 2;
-  const laneSpacing = options.laneSpacing ?? 130;
-  const padX = options.padX ?? 72;
-  const padY = options.padY ?? 44;
+  const laneSpacing = options.laneSpacing ?? 150;
+  const padX = options.padX ?? 80;
+  const padY = options.padY ?? 52;
   const filter = options.statusFilter ?? 'all';
 
   const filtered =

@@ -36,8 +36,6 @@ export function buildTimelineDagHtml(
     <div class="title-group">
       <strong class="brand-title">VEYLL TRACE</strong>
       <span class="tagline">Rewind the timeline.</span>
-      <span id="trace-source" class="badge">No trace loaded</span>
-      <span id="trace-status" class="badge badge-cyan" aria-live="polite">● Ready</span>
     </div>
     <div class="toolbar">
       <button id="btn-open-trace" class="secondary">Open .vyltrace…</button>
@@ -73,8 +71,9 @@ export function buildTimelineDagHtml(
       <button id="tab-heatmap" role="tab" aria-selected="false" class="secondary">[2] Mutations</button>
       <button id="tab-diff" role="tab" aria-selected="false" class="secondary">[3] Diff</button>
       <button id="tab-explain" role="tab" aria-selected="false" class="secondary">[4] Explain</button>
+      <button id="tab-inspector" role="tab" aria-selected="false" class="secondary">[5] Inspector</button>
     </div>
-    <span class="mono hint-text">←/→ tick · ↑/↓ timeline · Space play · 1–4 views</span>
+    <span class="mono hint-text">←/→ tick · ↑/↓ timeline · Space play · 1–5 views</span>
   </div>
 
   <main class="workbench" role="main">
@@ -97,7 +96,7 @@ export function buildTimelineDagHtml(
 
       <div id="view-dag" class="tab-view">
         <div class="toolbar dag-toolbar">
-          <span class="panel-title">Bifurcation &amp; Convergence DAG (1:2 Slope)</span>
+          <span class="panel-title">Bifurcation &amp; Convergence DAG</span>
           <button id="btn-zoom-in" class="secondary" aria-label="Zoom in">+</button>
           <button id="btn-zoom-reset" class="secondary" aria-label="Reset zoom"><span id="zoom-label">100%</span></button>
           <button id="btn-zoom-out" class="secondary" aria-label="Zoom out">−</button>
@@ -157,12 +156,14 @@ export function buildTimelineDagHtml(
         </div>
         <div id="explain-output" class="callout">Select a pruned timeline and click Run Explain to inspect causality and counterfactuals.</div>
       </div>
-    </section>
 
-    <aside class="inspector-pane" aria-label="Tick &amp; BLAKE3 Inspector">
-      <h2 class="panel-title">Tick &amp; BLAKE3 Inspector</h2>
-      <div id="node-inspector" aria-live="polite"></div>
-    </aside>
+      <div id="view-inspector" class="tab-view hidden">
+        <div class="toolbar dag-toolbar">
+          <span class="panel-title">Tick &amp; BLAKE3 Inspector</span>
+        </div>
+        <div id="node-inspector" aria-live="polite"></div>
+      </div>
+    </section>
   </main>
 
   <script nonce="${nonce}" src="${scriptUri}"></script>
@@ -439,14 +440,26 @@ export async function handleTimelineWebviewMessage(
       whatIf: msg.whatIf || undefined,
       constraint: msg.constraint || undefined,
     });
-    const res = await runCli(tc.veylTrace.path, args);
-    await explainContext.webview.postMessage({
-      type: 'explainResult',
-      payload: {
-        ok: res.exitCode === 0 || Boolean(res.stdout),
-        raw: res.stdout || res.stderr,
-      },
-    });
+    try {
+      const res = await runCli(tc.veylTrace.path, args);
+      await explainContext.webview.postMessage({
+        type: 'explainResult',
+        payload: {
+          ok: res.exitCode === 0 || Boolean(res.stdout),
+          raw:
+            res.stdout ||
+            res.stderr ||
+            `veyl-trace explain exited with code ${res.exitCode}.`,
+        },
+      });
+    } catch (err) {
+      await explainContext.webview.postMessage({
+        type: 'explainResult',
+        payload: {
+          error: `Failed to run veyl-trace explain: ${err instanceof Error ? err.message : String(err)}`,
+        },
+      });
+    }
   }
 }
 

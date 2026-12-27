@@ -4,6 +4,19 @@ All notable changes to **Veyll for Visual Studio Code** (`veyll-lang.veyll`) are
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.5] - 2026-12-28
+
+### Added
+- Moved **Tick & BLAKE3 Inspector** into its own full-width `[5] Inspector` tab (keyboard shortcut `5`) and widened the workbench to a 2-column layout (`230px minmax(0, 1fr)`).
+
+### Changed
+- Replaced the diagonal DAG renderer in `TimelineDagPanel` / `VeyllTraceEditorProvider` with the `trace-web` horizontal Bifurcation & Convergence DAG (vertical tick playhead, swimlane labels, cubic Bézier fork curves, branch arm labels, cyan convergence arcs, and clickable pruned trajectories).
+- Removed raw source path and `● BLAKE3 Verified` header clutter from the Trace Webview header and improved Timelines rail, scrubber, and DAG container spacing.
+
+### Fixed
+- Fixed PowerShell `Unexpected token 'run'` error when clicking **Run** by executing `veyl run` via `vscode.tasks.executeTask` (`vscode.ShellExecution`).
+- Hardened `runExplain` with `try/catch` and non-empty error fallback so the Explain view never hangs.
+
 ## [1.0.4] - 2026-12-27
 
 ### Added
