@@ -5,6 +5,7 @@ import { runCli, type ToolchainDiscoveryResult } from '../toolchain.js';
 import {
   buildExplainArgs,
   buildExportArgs,
+  isTraceFile,
   parseTraceVerifyJson,
   type TraceExportFormat,
 } from './traceParser.js';
@@ -24,10 +25,14 @@ export function registerTraceDebugCommands(
 
   const resolveTraceBundle = async (uri?: vscode.Uri): Promise<string | undefined> => {
     const targetUri = uri ?? vscode.window.activeTextEditor?.document.uri;
-    if (targetUri && targetUri.fsPath.endsWith('.vyltrace')) {
+    if (targetUri && isTraceFile(targetUri.fsPath)) {
       return targetUri.fsPath;
     }
-    const found = await vscode.workspace.findFiles('**/*.vyltrace', '**/node_modules/**', 10);
+    const found = await vscode.workspace.findFiles(
+      '**/*.{vyltrace,vyltrace.zst}',
+      '**/node_modules/**',
+      10
+    );
     if (found.length === 0) {
       void vscode.window.showInformationMessage(
         'No .vyltrace bundle found in workspace. Run "Veyll Trace: Record .vyltrace & Open DAG" first.'

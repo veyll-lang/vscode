@@ -11,6 +11,12 @@ export interface TraceTimelineSummary {
   status: string;
 }
 
+export interface TraceDeltaItem {
+  state: string;
+  before: unknown;
+  after: unknown;
+}
+
 export interface ParsedTraceSummary {
   sourceFile?: string;
   activeTimeline: number;
@@ -19,6 +25,9 @@ export interface ParsedTraceSummary {
   snapshotTick: number;
   snapshotHash?: string;
   snapshotValues: Record<string, unknown>;
+  deltas: TraceDeltaItem[];
+  converged: number[];
+  pruned: number[];
   timelines: TraceTimelineSummary[];
 }
 
@@ -38,6 +47,11 @@ export interface ExplainOptions {
   constraint?: string;
 }
 
+export function isTraceFile(filePath: string): boolean {
+  const lower = filePath.toLowerCase();
+  return lower.endsWith('.vyltrace') || lower.endsWith('.vyltrace.zst');
+}
+
 export function resolveDapExecutableArgs(binaryPath: string): string[] {
   const base = path.basename(binaryPath).toLowerCase();
   return base.includes('dap') ? ['--stdio'] : ['dap', '--stdio'];
@@ -49,6 +63,9 @@ export function parseTraceInspectJson(raw: string): ParsedTraceSummary | undefin
       active_tick?: number;
       active_timeline?: number;
       source_file?: string;
+      converged?: number[];
+      pruned?: number[];
+      deltas?: Array<{ state?: string; before?: unknown; after?: unknown }>;
       snapshot?: {
         tick?: number;
         root_hash?: string;
@@ -90,6 +107,15 @@ export function parseTraceInspectJson(raw: string): ParsedTraceSummary | undefin
       snapshotTick: parsed.snapshot?.tick ?? activeTick,
       snapshotHash: parsed.snapshot?.root_hash,
       snapshotValues: parsed.snapshot?.values ?? {},
+      deltas: Array.isArray(parsed.deltas)
+        ? parsed.deltas.map((d) => ({
+            state: String(d.state ?? 'unknown'),
+            before: d.before ?? null,
+            after: d.after ?? null,
+          }))
+        : [],
+      converged: Array.isArray(parsed.converged) ? parsed.converged : [],
+      pruned: Array.isArray(parsed.pruned) ? parsed.pruned : [],
       timelines,
     };
   } catch {

@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import {
   buildExplainArgs,
   buildExportArgs,
+  isTraceFile,
   parseTraceInspectJson,
   parseTraceVerifyJson,
   resolveDapExecutableArgs,
@@ -140,5 +141,26 @@ describe('Veyll Trace & DAP Helpers', () => {
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  it('recognizes .vyltrace / .vyltrace.zst and parses deltas, pruned, and converged arrays', () => {
+    assert.equal(isTraceFile('out.vyltrace'), true);
+    assert.equal(isTraceFile('archive.VYLTRACE.ZST'), true);
+    assert.equal(isTraceFile('main.vyl'), false);
+
+    const parsed = parseTraceInspectJson(
+      JSON.stringify({
+        active_tick: 1,
+        active_timeline: 1,
+        deltas: [{ state: 'Balance', before: { Int: 10 }, after: { Int: 20 } }],
+        converged: [2],
+        pruned: [3],
+      })
+    );
+    assert.ok(parsed);
+    assert.equal(parsed.deltas.length, 1);
+    assert.equal(parsed.deltas[0].state, 'Balance');
+    assert.deepEqual(parsed.converged, [2]);
+    assert.deepEqual(parsed.pruned, [3]);
   });
 });
