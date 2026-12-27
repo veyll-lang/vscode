@@ -111,6 +111,16 @@ button.secondary {
   padding: 12px;
 }
 
+.card-spaced {
+  margin-bottom: 14px;
+}
+
+button:focus-visible,
+.dag-node:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder);
+  outline-offset: 2px;
+}
+
 .card h2 {
   margin: 0 0 10px 0;
   font-size: 13px;

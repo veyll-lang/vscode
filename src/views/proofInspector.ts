@@ -8,6 +8,7 @@ import {
   parseVeylTomlMetadata,
 } from '../loom/parser.js';
 import { runCli, type ToolchainDiscoveryResult } from '../toolchain.js';
+import { buildWebviewCsp } from './csp.js';
 
 export class ProofInspectorPanel {
   private panel: vscode.WebviewPanel | undefined;
@@ -142,7 +143,7 @@ export class ProofInspectorPanel {
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
+  <meta http-equiv="Content-Security-Policy" content="${buildWebviewCsp(webview.cspSource, nonce)}">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="${styleUri}">
   <title>Veyll Loom · Proof Inspector</title>
@@ -151,30 +152,32 @@ export class ProofInspectorPanel {
   <div class="header">
     <div class="title-group">
       <strong>Veyll Loom · Proof &amp; Dependency Inspector</strong>
-      <span id="verify-badge" class="badge badge-valid">● Ready</span>
+      <span id="verify-badge" class="badge badge-valid" aria-live="polite">● Ready</span>
     </div>
     <div class="toolbar">
       <button id="btn-refresh-proofs" class="secondary">Re-Verify Proofs</button>
     </div>
   </div>
-  <div class="card" style="margin-bottom:14px;">
-    <h2>Package &amp; BLAKE3 Root</h2>
-    <table class="kv-table" id="pkg-meta"></table>
-  </div>
-  <div class="card" style="margin-bottom:14px;">
-    <h2>Exported Temporal Constraints</h2>
-    <table class="kv-table">
-      <thead><tr><th>Constraint</th><th>Contract</th></tr></thead>
-      <tbody id="constraints-body"></tbody>
-    </table>
-  </div>
-  <div class="card">
-    <h2>Locked Dependencies (veyl.lock)</h2>
-    <table class="kv-table">
-      <thead><tr><th>Package</th><th>Class</th><th>BLAKE3 Checksum</th></tr></thead>
-      <tbody id="deps-body"></tbody>
-    </table>
-  </div>
+  <main role="main">
+    <div class="card card-spaced">
+      <h2>Package &amp; BLAKE3 Root</h2>
+      <table class="kv-table" id="pkg-meta"></table>
+    </div>
+    <div class="card card-spaced">
+      <h2>Exported Temporal Constraints</h2>
+      <table class="kv-table">
+        <thead><tr><th>Constraint</th><th>Contract</th></tr></thead>
+        <tbody id="constraints-body"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>Locked Dependencies (veyl.lock)</h2>
+      <table class="kv-table">
+        <thead><tr><th>Package</th><th>Class</th><th>BLAKE3 Checksum</th></tr></thead>
+        <tbody id="deps-body"></tbody>
+      </table>
+    </div>
+  </main>
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;

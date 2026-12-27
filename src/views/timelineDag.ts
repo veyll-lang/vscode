@@ -2,6 +2,7 @@ import * as crypto from 'node:crypto';
 import * as vscode from 'vscode';
 import { parseTraceInspectJson } from '../debug/traceParser.js';
 import { runCli, type ToolchainDiscoveryResult } from '../toolchain.js';
+import { buildWebviewCsp } from './csp.js';
 
 export class TimelineDagPanel {
   private panel: vscode.WebviewPanel | undefined;
@@ -145,7 +146,7 @@ export class TimelineDagPanel {
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
+  <meta http-equiv="Content-Security-Policy" content="${buildWebviewCsp(webview.cspSource, nonce)}">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="${styleUri}">
   <title>Veyll Trace · 1:2 Timeline DAG</title>
@@ -154,14 +155,14 @@ export class TimelineDagPanel {
   <div class="header">
     <div class="title-group">
       <strong>Veyll Trace · 1:2-Slope Timeline DAG</strong>
-      <span id="trace-status" class="badge badge-cyan">● Ready</span>
+      <span id="trace-status" class="badge badge-cyan" aria-live="polite">● Ready</span>
       <span id="trace-source" class="mono"></span>
     </div>
     <div class="toolbar">
       <button id="btn-open-trace" class="secondary">Open .vyltrace…</button>
     </div>
   </div>
-  <div class="layout">
+  <main class="layout" role="main">
     <div class="card">
       <h2>Branching Execution (63.43° / 1:2 Slope)</h2>
       <div class="dag-container">
@@ -170,9 +171,9 @@ export class TimelineDagPanel {
     </div>
     <div class="card">
       <h2>Tick &amp; BLAKE3 Inspector</h2>
-      <div id="node-inspector"></div>
+      <div id="node-inspector" aria-live="polite"></div>
     </div>
-  </div>
+  </main>
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;
