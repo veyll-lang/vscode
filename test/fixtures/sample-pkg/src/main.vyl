@@ -5,5 +5,5 @@ pub constraint NonNeg {
 }
 
 pub fn main() : Int {
-  return State(@t)
+  return State(0)
 }

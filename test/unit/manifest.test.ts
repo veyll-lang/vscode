@@ -45,8 +45,25 @@ describe('Extension Manifest (package.json)', () => {
       'veyll.loom.codeLens.enable',
       'veyll.loom.verifyOnSave',
       'veyll.trace.defaultReplayMode',
+      'veyll.check.smtBackend',
+      'veyll.check.theory',
+      'veyll.check.cegar',
     ]) {
       assert.ok(props.includes(key), `Missing setting ${key}`);
+    }
+
+    const commandIds = (pkg.contributes.commands as Array<{ command: string }>).map(
+      (c) => c.command
+    );
+    for (const cmd of [
+      'veyll.lsp.restart',
+      'veyll.lsp.stop',
+      'veyll.checkVerify',
+      'veyll.emitSmt2',
+      'veyll.explainDiagnostic',
+      'veyll.doctor',
+    ]) {
+      assert.ok(commandIds.includes(cmd), `Missing command ${cmd}`);
     }
 
     assert.equal(pkg.contributes.debuggers[0].type, 'veyltrace');

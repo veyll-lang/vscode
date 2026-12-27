@@ -1,9 +1,13 @@
 import * as assert from 'node:assert/strict';
 import * as path from 'node:path';
 import {
+  buildCheckVerifyArgs,
   candidateSearchDirs,
+  discoverToolchain,
   parseDoctorReport,
   parseVersionString,
+  parseVeylDoctorReport,
+  runCli,
 } from '../../src/toolchain.js';
 import { parseVeyllDiagnostics } from '../../src/tasks/diagnostics.js';
 
@@ -38,6 +42,44 @@ describe('Toolchain & Diagnostics Helpers', () => {
     assert.equal(parsed.checks[0].name, 'loom');
   });
 
+  it('parses veyl doctor --json output and rejects garbage', () => {
+    const sample = JSON.stringify({
+      checks: [
+        { name: 'veyl', path: 'C:\\Users\\dev\\.veyll\\bin\\veyl.exe', status: 'ok', version: '1.0.1' },
+        { name: 'veylc', path: 'C:\\Users\\dev\\.veyll\\bin\\veylc.exe', status: 'ok', version: 'veylc 1.0.1' },
+      ],
+      healthy: true,
+      veyl_version: '1.0.1',
+    });
+
+    const parsed = parseVeylDoctorReport(sample);
+    assert.ok(parsed);
+    assert.equal(parsed.healthy, true);
+    assert.equal(parsed.veyl_version, '1.0.1');
+    assert.equal(parseVeylDoctorReport('not json or tree'), undefined);
+  });
+
+  it('builds check/verify/emit-smt2 CLI argument lists', () => {
+    assert.deepEqual(buildCheckVerifyArgs('main.vyl'), ['check', '--verify', 'main.vyl']);
+    assert.deepEqual(
+      buildCheckVerifyArgs('main.vyl', {
+        verify: true,
+        smtBackend: 'z3',
+        theory: 'bv64',
+        cegar: true,
+      }),
+      ['check', '--verify', '--smt', 'z3', '--theory', 'bv64', '--cegar', 'main.vyl']
+    );
+    assert.deepEqual(
+      buildCheckVerifyArgs('main.vyl', {
+        emitSmt2: true,
+        theory: 'nra',
+        cegar: true,
+      }),
+      ['check', '--emit-smt2', '--theory', 'nra', 'main.vyl']
+    );
+  });
+
   it('parses multi-line veyl check diagnostics matching $veyll problemMatcher', () => {
     const output = [
       "error: Expected '('",
@@ -45,7 +87,7 @@ describe('Toolchain & Diagnostics Helpers', () => {
       '    1 | state x: Int = 1',
       '      |        ^',
       'warning[W012]: Unused constraint',
-      '  --> C:\\tmp\\bad.vyl:4:1',
+      '  --> /tmp/sample.vyl:4:1',
     ].join('\n');
 
     const diags = parseVeyllDiagnostics(output);
@@ -62,9 +104,26 @@ describe('Toolchain & Diagnostics Helpers', () => {
       severity: 'warning',
       code: 'W012',
       message: 'Unused constraint',
-      file: 'C:\\tmp\\bad.vyl',
+      file: '/tmp/sample.vyl',
       line: 4,
       column: 1,
     });
+  });
+
+  it('discovers local veyl & loom binaries and runs live CLI smoke checks when installed', async function () {
+    const tc = await discoverToolchain();
+    if (!tc.veyl.path) {
+      this.skip();
+      return;
+    }
+
+    assert.ok(tc.veyl.version, 'Expected veyl --version to resolve');
+    const explainRes = await runCli(tc.veyl.path, ['explain', 'E001']);
+    assert.equal(explainRes.exitCode, 0);
+    assert.ok(explainRes.stdout.includes('E001'));
+
+    const sampleFile = path.resolve('test/fixtures/sample-pkg/src/main.vyl');
+    const checkRes = await runCli(tc.veyl.path, ['check', '--verify', sampleFile]);
+    assert.equal(checkRes.exitCode, 0);
   });
 });
