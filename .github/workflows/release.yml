@@ -105,7 +105,7 @@ jobs:
           fi
           sha256sum *.vsix > SHA256SUMS.txt
           npx @vscode/vsce ls --tree > vsix-contents.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-artifacts
           path: |
