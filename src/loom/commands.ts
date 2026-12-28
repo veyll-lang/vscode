@@ -217,7 +217,7 @@ export function registerLoomCommands(
           return;
         }
 
-        let args: string[] = [];
+        let args: string[];
         if (typeof target === 'string' && target.trim()) {
           args = ['why', '--constraint', target.trim()];
         } else if (target && typeof target === 'object' && target.constraintName) {

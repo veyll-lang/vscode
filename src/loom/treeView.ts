@@ -186,7 +186,7 @@ export class ExportedConstraintsProvider implements vscode.TreeDataProvider<Veyl
     const files = await vscode.workspace.findFiles('**/*.vyl', '**/node_modules/**', 50);
 
     for (const uri of files) {
-      let text = '';
+      let text: string;
       try {
         text = fs.readFileSync(uri.fsPath, 'utf8');
       } catch {
