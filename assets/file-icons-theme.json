@@ -40,6 +40,7 @@
   "fileExtensions": {
     "vyl": "vyl",
     "vyltrace": "vyltrace",
+    "vyltrace.zst": "vyltrace",
     "vylc": "vylc",
     "vylir": "vylc",
     "vylspec": "vylspec",
@@ -47,6 +48,7 @@
     "test.vyl": "vyltest",
     "vylpkg": "vylpkg",
     "vylidx": "vylidx",
+    "vyltrace.idx": "vylidx",
     "loom-idx": "vylidx",
     "vylproof": "vylproof",
     "vylfmt": "vylfmt",
@@ -57,6 +59,21 @@
     "veyl.lock": "lock",
     "loom.toml": "loomtoml",
     ".vylfmt": "vylfmt",
+    ".vylfmt.toml": "vylfmt",
     ".vylignore": "vylfmt"
+  },
+  "languageIds": {
+    "veyll": "vyl",
+    "veyll-test": "vyltest",
+    "veyll-spec": "vylspec",
+    "veyll-trace": "vyltrace",
+    "veyll-bytecode": "vylc",
+    "veyll-pkg": "vylpkg",
+    "veyll-idx": "vylidx",
+    "veyll-proof": "vylproof",
+    "veyl-toml": "manifest",
+    "veyl-lock": "lock",
+    "loom-toml": "loomtoml",
+    "veyll-fmt": "vylfmt"
   }
 }

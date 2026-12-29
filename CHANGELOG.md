@@ -4,6 +4,12 @@ All notable changes to **Veyll for Visual Studio Code** (`veyll-lang.veyll`) are
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.6] - 2026-12-30
+
+### Fixed
+- Registered dedicated `contributes.languages` entries with `icon` paths for all 12 Veyll file types (`.vyl`, `.vyltest` / `*.test.vyl`, `.vylspec`, `.vyltrace` / `.vyltrace.zst`, `.vylc` / `.vylir`, `.vylpkg`, `.vylidx` / `.vyltrace.idx` / `.loom-idx`, `.vylproof`, `veyl.toml`, `veyl.lock`, `loom.toml`, and `.vylfmt` / `.vylfmt.toml` / `.vylignore`) so icons load under all VS Code file icon themes.
+- Completed `assets/file-icons-theme.json` with `vyltrace.zst`, `vyltrace.idx`, `.vylfmt.toml`, and `languageIds` mappings, plus manifest unit tests verifying every language icon and theme entry.
+
 ## [1.0.5] - 2026-12-28
 
 ### Added

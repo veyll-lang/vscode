@@ -11,7 +11,11 @@ describe('Extension Manifest (package.json)', () => {
     assert.ok(fs.existsSync(path.resolve(pkg.contributes.iconThemes[0].path)));
 
     for (const lang of pkg.contributes.languages) {
-      assert.ok(fs.existsSync(path.resolve(lang.configuration)), `Missing ${lang.configuration}`);
+      if (lang.configuration) {
+        assert.ok(fs.existsSync(path.resolve(lang.configuration)), `Missing ${lang.configuration}`);
+      }
+      assert.ok(lang.icon?.light && fs.existsSync(path.resolve(lang.icon.light)), `Missing light icon for ${lang.id}`);
+      assert.ok(lang.icon?.dark && fs.existsSync(path.resolve(lang.icon.dark)), `Missing dark icon for ${lang.id}`);
     }
     for (const gram of pkg.contributes.grammars) {
       assert.ok(fs.existsSync(path.resolve(gram.path)), `Missing ${gram.path}`);
@@ -31,6 +35,25 @@ describe('Extension Manifest (package.json)', () => {
     const iconTheme = JSON.parse(fs.readFileSync(iconThemePath, 'utf8'));
     for (const [key, def] of Object.entries(iconTheme.iconDefinitions as Record<string, { iconPath: string }>)) {
       assert.ok(fs.existsSync(path.resolve(iconThemeDir, def.iconPath)), `Missing icon for ${key}: ${def.iconPath}`);
+    }
+
+    const registeredLangIds = new Set((pkg.contributes.languages as Array<{ id: string }>).map((l) => l.id));
+    for (const expectedId of [
+      'veyll',
+      'veyll-test',
+      'veyll-spec',
+      'veyll-trace',
+      'veyll-bytecode',
+      'veyll-pkg',
+      'veyll-idx',
+      'veyll-proof',
+      'veyl-toml',
+      'veyl-lock',
+      'loom-toml',
+      'veyll-fmt',
+    ]) {
+      assert.ok(registeredLangIds.has(expectedId), `Missing language icon registration for ${expectedId}`);
+      assert.ok(iconTheme.languageIds?.[expectedId], `Missing languageIds mapping for ${expectedId} in file-icons-theme.json`);
     }
   });
 
