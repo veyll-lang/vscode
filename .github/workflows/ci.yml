@@ -71,7 +71,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx mocha --require tsx test/unit/budget.test.ts
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-bundle
           path: dist/
@@ -140,7 +140,7 @@ jobs:
           echo "Packaged $VSIX ($SIZE bytes)"
           test "$SIZE" -lt 256000
           sha256sum "$VSIX" > SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ci-vsix
           path: |
